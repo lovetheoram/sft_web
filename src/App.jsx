@@ -12,6 +12,7 @@ import AdminPanel from "./components/admin_panel/AdminPanel";
 import { API_BASE_URL } from "./api";
 import FinancialSummary from "./components/FinancialSummary"
 import AdminDashboard from "./components/admin/AdminDashboard"
+import AIChatPage from "./components/AIChatPage";
 const App = () => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -78,6 +79,7 @@ const App = () => {
     },
     { label: "Admin Panel", component: <AdminPanel />, condition: isAdmin },
     { label: "Admin Dashboard", component: <AdminDashboard />, condition: isAdmin },
+    { label: "AI Chat", component: <AIChatPage/>,condition: isLoggedIn},
   ];
 
   const TABS = allTabs.filter((tab) => tab.condition === undefined || tab.condition);
@@ -123,7 +125,6 @@ const App = () => {
 return (
   <div className="w-screen h-screen flex flex-col bg-gradient-to-br from-sky-100 via-sky-200 to-white overflow-hidden">
     {/* Header */}
-<h1 class="text-9xl text-yellow-500 underline">TEST</h1>
 
     <header className="py-5 px-6 border-b border-blue-200 bg-white shadow-md flex justify-between items-center animate-fade-in">
       <h1 className="text-3xl font-extrabold text-sky-700 tracking-tight">🏘️ Society Finance Tracker</h1>

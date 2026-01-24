@@ -6,7 +6,6 @@ import App from './App.jsx'
 createRoot(document.getElementById('root')).render(
   <StrictMode>
 <>
-<h1 className='bg-red-500 text-white p-4'>hello</h1>
     <App />
     </>
   </StrictMode>,
