@@ -14,7 +14,7 @@ const AdminComplaintPage = ({ authHeader }) => {
     try {
       const res = await axios.get(`${API_BASE_URL}/api/complaints/`, authHeader);
       setComplaints(res.data);
-    } catch (err) {
+    } catch (_err) {
       setFeedback("❌ Failed to load complaints.");
     }
   };

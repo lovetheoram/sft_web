@@ -46,7 +46,6 @@ const AdminIncomePanel = () => {
     try {
       const res = await axios.get(`${API_BASE_URL}/api/currentUser/`, authHeader);
       setUser(res.data);
-console.log(res,".............")
       if (res.data.flat === null) {
         // Super admin - don't set building yet
         setSelectedBuilding(null);

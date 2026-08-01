@@ -8,12 +8,11 @@ const CategoryManager = ({ authHeader}) => {
   const categoryInputRef = useRef(null);
   const [message, setMessage] = useState("");
   const [buildingId ,setBuildingId]=useState(0)
-  console.log(buildingId,"    ")
   const fetchCategories = async () => {
     try {
       const res = await axios.get(`${API_BASE_URL}/api/categories/`, authHeader);
       setCategories(res.data);
-    } catch (err) {
+    } catch (_err) {
       setMessage("❌ Error fetching categories.");
     }
   };

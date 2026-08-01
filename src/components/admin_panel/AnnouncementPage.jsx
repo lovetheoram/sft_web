@@ -20,7 +20,7 @@ const AnnouncementPage = ({ authHeader }) => {
     try {
       const res = await axios.get(`${API_BASE_URL}/api/announcements/`, authHeader);
       setAnnouncements(res.data);
-    } catch (err) {
+    } catch (_err) {
       setFeedback("❌ Failed to load announcements.");
     }
   };

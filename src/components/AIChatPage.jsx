@@ -1,91 +1,132 @@
-
-
-import React, { useState, useRef, useEffect } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../api";
+import React, { useState, useRef, useEffect } from 'react';
+import aiService from '../services/aiService';
+import useLogger from '../hooks/useLogger';
 
 const AIChatPage = () => {
-  const [query, setQuery] = useState("");
+  const logger = useLogger('AIChatPage');
+  const [query, setQuery] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
 
-  // Scroll to bottom when messages update
+  // Auto-scroll to latest message
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
+
+  // Focus input on mount
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!query.trim()) return;
+    if (!query.trim() || loading) return;
 
-    const userMessage = { role: "user", content: query };
+    const userMessage = { role: 'user', content: query.trim() };
     setMessages((prev) => [...prev, userMessage]);
-    setQuery("");
+    const sentQuery = query.trim();
+    setQuery('');
     setLoading(true);
-    setError("");
+    setError('');
+
+    logger.info('Sending AI query', { length: sentQuery.length });
 
     try {
-      const accessToken = localStorage.getItem("accessToken");
+      // Uses aiService.sendChatMessage — BUGFIX: sends {query} not {message}
+      const data = await aiService.sendChatMessage(sentQuery);
 
-      const response = await axios.post(
-        `${API_BASE_URL}/api/ai/chat/`,
-        { query },
-        {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (response.data && response.data.answer) {
-        const aiMessage = {
-          role: "ai",
-          content: response.data.answer,
-        };
-        setMessages((prev) => [...prev, aiMessage]);
+      if (data?.answer) {
+        setMessages((prev) => [...prev, { role: 'ai', content: data.answer }]);
+        logger.info('AI response received');
       } else {
-        setError("❌ AI did not return any response.");
+        setError('⚠️ AI returned an empty response. Please try again.');
       }
     } catch (err) {
-      console.error(err);
-      setError("❌ Failed to get AI response");
+      logger.error('AI chat error', err.message);
+      const msg =
+        err?.response?.data?.error?.message ||
+        'Failed to get AI response. Please check your connection.';
+      setError(`❌ ${msg}`);
     } finally {
       setLoading(false);
+      inputRef.current?.focus();
     }
   };
 
+  const handleNewChat = () => {
+    setMessages([]);
+    setError('');
+    aiService.resetSession();
+    logger.info('New chat session started');
+    inputRef.current?.focus();
+  };
+
   return (
-    <div className="w-full h-screen bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl shadow-lg w-full max-w-2xl flex flex-col h-[90vh]">
+    <div className="w-full min-h-screen bg-gradient-to-br from-purple-600 via-indigo-700 to-blue-800 flex items-center justify-center px-4 py-6">
+      <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl shadow-2xl w-full max-w-2xl flex flex-col h-[88vh]">
 
         {/* Header */}
-        <div className="p-4 border-b">
-          <h2 className="text-2xl font-bold text-center text-indigo-700">
-            🤖 Finance AI Assistant
-          </h2>
+        <div className="flex items-center justify-between p-5 border-b border-white/15">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-500/30 rounded-xl flex items-center justify-center text-2xl">
+              🤖
+            </div>
+            <div>
+              <h2 className="text-xl font-extrabold text-white tracking-tight">Finance AI Assistant</h2>
+              <p className="text-xs text-white/50">Powered by LangGraph · Ask about income, expenses & more</p>
+            </div>
+          </div>
+          <button
+            onClick={handleNewChat}
+            title="Start new conversation"
+            className="text-xs text-white/60 hover:text-white border border-white/20 hover:border-white/40 px-3 py-1.5 rounded-lg transition-all"
+          >
+            + New Chat
+          </button>
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/20">
           {messages.length === 0 && !loading && (
-            <p className="text-gray-500 text-center">
-              Ask anything about expenses, planning, or reminders.
-            </p>
+            <div className="flex flex-col items-center justify-center h-full text-center space-y-4 py-10">
+              <div className="text-6xl">💬</div>
+              <p className="text-white/60 text-sm max-w-xs leading-relaxed">
+                Ask anything about your society finances — income summaries, expense breakdown, top contributors, and more.
+              </p>
+              <div className="flex flex-wrap gap-2 justify-center mt-2">
+                {[
+                  'Show financial summary for 2024',
+                  'Who are the top contributors?',
+                  'Total expenses this year',
+                ].map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    onClick={() => {
+                      setQuery(suggestion);
+                      inputRef.current?.focus();
+                    }}
+                    className="text-xs bg-white/10 hover:bg-white/20 border border-white/20 text-white/80 px-3 py-1.5 rounded-full transition-all"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           {messages.map((msg, idx) => (
             <div
               key={idx}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`px-4 py-2 rounded-xl max-w-[75%] text-sm whitespace-pre-wrap break-words ${
-                  msg.role === "user"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-gray-100 text-gray-800"
+                className={`px-4 py-3 rounded-2xl max-w-[80%] text-sm whitespace-pre-wrap break-words shadow-md ${
+                  msg.role === 'user'
+                    ? 'bg-indigo-500 text-white rounded-br-sm'
+                    : 'bg-white/15 text-white/90 rounded-bl-sm border border-white/10'
                 }`}
               >
                 {msg.content}
@@ -94,41 +135,50 @@ const AIChatPage = () => {
           ))}
 
           {loading && (
-            <p className="text-sm text-gray-400">🤖 AI is thinking...</p>
+            <div className="flex justify-start">
+              <div className="bg-white/15 border border-white/10 text-white/70 px-4 py-3 rounded-2xl rounded-bl-sm text-sm flex items-center gap-2">
+                <span className="flex gap-1">
+                  <span className="w-2 h-2 bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 bg-white/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                </span>
+                AI is thinking...
+              </div>
+            </div>
           )}
 
           {error && (
-            <p className="text-sm text-red-600">{error}</p>
+            <div className="bg-red-500/20 border border-red-400/30 text-red-200 text-sm rounded-xl px-4 py-3 text-center">
+              {error}
+            </div>
           )}
 
           <div ref={messagesEndRef} />
         </div>
 
         {/* Input */}
-        <form onSubmit={handleSend} className="p-4 border-t flex gap-2">
+        <form onSubmit={handleSend} className="p-4 border-t border-white/15 flex gap-3">
           <input
-            className="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-black focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            placeholder="Type your question..."
+            ref={inputRef}
+            id="ai-chat-input"
+            className="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition text-sm"
+            placeholder="Ask about expenses, income, or society finances..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                handleSend(e);
-              }
+              if (e.key === 'Enter' && !e.shiftKey) handleSend(e);
             }}
             disabled={loading}
           />
           <button
+            id="ai-chat-send"
             type="submit"
-            className={`bg-indigo-600 px-6 py-2 rounded-lg text-white font-semibold hover:bg-indigo-700 transition ${
-              loading ? "opacity-50 cursor-not-allowed" : ""
-            }`}
-            disabled={loading}
+            disabled={loading || !query.trim()}
+            className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 disabled:opacity-50 disabled:cursor-not-allowed px-6 py-3 rounded-xl text-white font-semibold transition-all shadow-lg text-sm"
           >
-            Send
+            {loading ? '⏳' : 'Send'}
           </button>
         </form>
-
       </div>
     </div>
   );

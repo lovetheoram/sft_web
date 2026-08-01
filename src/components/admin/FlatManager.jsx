@@ -19,7 +19,7 @@ const FlatManager = ({ authHeader }) => {
       setBuildings([res.data]);
       setSelectedBuildingId(res.data.id);
       setIsSuperAdmin(false);
-    } catch (err) {
+    } catch (_err) {
       // If user is superadmin, fallback to full list
       fetchAllBuildings();
     }
@@ -31,7 +31,7 @@ const FlatManager = ({ authHeader }) => {
       const res = await axios.get(`${API_BASE_URL}/api/building/`, authHeader);
       setBuildings(res.data);
       setIsSuperAdmin(true);
-    } catch (err) {
+    } catch (_err) {
       console.error("Could not fetch buildings.");
       setMessage("❌ Error fetching buildings.");
     }

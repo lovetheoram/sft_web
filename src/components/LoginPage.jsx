@@ -1,190 +1,136 @@
-import React, { useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../api";
+import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 
 const LoginPage = ({ onLoginSuccess }) => {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const { login } = useAuth();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
+    if (!username.trim() || !password.trim()) {
+      setError('Please enter both username and password.');
+      return;
+    }
+    setError('');
+    setLoading(true);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/api/token/`, {
-        username,
-        password,
-      });
-
-      const { access, refresh } = response.data;
-      localStorage.setItem("accessToken", access);
-      localStorage.setItem("refreshToken", refresh);
+      // Uses centralized authService → apiClient interceptor chain
+      // Tokens stored with canonical 'access_token' key (BUGFIX: was 'accessToken')
+      await login({ username, password });
       setShowSuccess(true);
     } catch (err) {
-      setError("❌ Invalid username or password");
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.detail ||
+        'Invalid username or password.';
+      setError(`❌ ${msg}`);
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleSuccessClose = () => {
     setShowSuccess(false);
-    onLoginSuccess && onLoginSuccess();
+    onLoginSuccess?.();
   };
 
-//   return (
-//   <div className="flex min-h-screen justify-center items-center bg-gradient-to-br from-purple-500 to-indigo-600 px-4">
-//     <div className="bg-white rounded-2xl shadow-lg p-6 w-11/12 max-w-md">
-//       <h2 className="text-3xl font-bold text-center text-indigo-700 mb-6">
-//         🔐 Welcome Back
-//       </h2>
+  return (
+    <div className="w-full min-h-screen bg-gradient-to-br from-purple-600 via-indigo-600 to-blue-700 flex items-center justify-center px-4 py-10">
+      <div className="bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl shadow-2xl p-8 w-full max-w-md">
 
-//       {error && (
-//         <p className="text-red-600 text-center mb-4">{error}</p>
-//       )}
-
-//       <div className="space-y-4">
-//         <div>
-//           <label className="text-sm font-medium text-gray-700 mb-1 block">
-//             Username
-//           </label>
-//           <input
-//             className="w-full border border-gray-300 rounded-lg px-4 py-2 text-black focus:outline-none focus:ring-2 focus:ring-indigo-400"
-//             placeholder="your_username"
-//             value={username}
-//             onChange={(e) => setUsername(e.target.value)}
-//           />
-//         </div>
-
-//         <div>
-//           <label className="text-sm font-medium text-gray-700 mb-1 block">
-//             Password
-//           </label>
-//           <input
-//             type="password"
-//             className="w-full border border-gray-300 rounded-lg px-4 py-2 text-black focus:outline-none focus:ring-2 focus:ring-indigo-400"
-//             placeholder="••••••••"
-//             value={password}
-//             onChange={(e) => setPassword(e.target.value)}
-//           />
-//         </div>
-
-//         <button
-//           onClick={handleLogin}
-//           className="w-full bg-indigo-600 py-2 rounded-lg text-white font-semibold hover:bg-indigo-700 transition"
-//         >
-//           🚀 Login
-//         </button>
-//       </div>
-
-//       <p className="mt-6 text-sm text-center text-gray-500">
-//         Don't have an account?{" "}
-//         <span className="text-indigo-600 font-medium underline cursor-pointer">
-//           Sign up
-//         </span>
-//       </p>
-//     </div>
-
-//     {showSuccess && (
-//       <div className="fixed inset-0 flex justify-center items-center bg-black bg-opacity-50 z-50">
-//         <div className="bg-white rounded-xl p-6 w-11/12 max-w-sm text-center">
-//           <h3 className="text-2xl font-bold text-green-600 mb-2">
-//             🎉 Login Successful!
-//           </h3>
-//           <p className="text-gray-700 mb-4">
-//             Welcome, <span className="font-semibold">{username}</span>!
-//           </p>
-//           <button
-//             onClick={handleSuccessClose}
-//             className="bg-green-600 px-6 py-2 rounded-lg text-white font-medium hover:bg-green-700"
-//           >
-//             Go to Home
-//           </button>
-//         </div>
-//       </div>
-//     )}
-//   </div>
-// );
-
-
-
-return (
-  <div className="w-full  h-screen bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center px-4">
-    <div className="bg-red rounded-2xl shadow-lg p-6 w-11/12 max-w-md">
-      <h2 className="text-3xl font-bold text-center text-indigo-700 mb-6">
-        🔐 Welcome Back
-      </h2>
-
-      {error && (
-        <p className="text-red-600 text-center mb-4">{error}</p>
-      )}
-
-      <div className="space-y-4">
-        <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">
-            Username
-          </label>
-          <input
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 text-black focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            placeholder="your_username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
+        {/* Logo / Title */}
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg text-3xl">
+            🔐
+          </div>
+          <h2 className="text-3xl font-extrabold text-white tracking-tight">Welcome Back</h2>
+          <p className="text-white/60 text-sm mt-1">Sign in to Society Finance Tracker</p>
         </div>
 
-        <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">
-            Password
-          </label>
-          <input
-            type="password"
-            className="w-full border border-gray-300 rounded-lg px-4 py-2 text-black focus:outline-none focus:ring-2 focus:ring-indigo-400"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
+        {/* Error */}
+        {error && (
+          <div className="bg-red-500/20 border border-red-400/30 text-red-200 text-sm rounded-xl px-4 py-3 mb-5 text-center animate-fade-in">
+            {error}
+          </div>
+        )}
 
-        <button
-          onClick={handleLogin}
-          className="w-full bg-indigo-600 py-2 rounded-lg text-white font-semibold hover:bg-indigo-700 transition"
-        >
-          🚀 Login
-        </button>
-      </div>
+        {/* Form */}
+        <form onSubmit={handleLogin} className="space-y-5">
+          <div>
+            <label className="block text-sm font-semibold text-white/80 mb-1.5">
+              Username
+            </label>
+            <input
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition"
+              placeholder="your_username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              disabled={loading}
+            />
+          </div>
 
-      <p className="mt-6 text-sm text-center text-gray-500">
-        Don't have an account?{" "}
-        <span className="text-indigo-600 font-medium underline cursor-pointer">
-          Sign up
-        </span>
-      </p>
-    </div>
+          <div>
+            <label className="block text-sm font-semibold text-white/80 mb-1.5">
+              Password
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+            />
+          </div>
 
-    {/* Success Modal */}
-    {showSuccess && (
-      <div className="fixed inset-0 flex justify-center items-center bg-black bg-opacity-50 z-50">
-        <div className="bg-white rounded-xl p-6 w-11/12 max-w-sm text-center">
-          <h3 className="text-2xl font-bold text-green-600 mb-2">
-            🎉 Login Successful!
-          </h3>
-          <p className="text-gray-700 mb-4">
-            Welcome, <span className="font-semibold">{username}</span>!
-          </p>
           <button
-            onClick={handleSuccessClose}
-            className="bg-green-600 px-6 py-2 rounded-lg text-white font-medium hover:bg-green-700"
+            id="login-submit"
+            type="submit"
+            disabled={loading}
+            className="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl shadow-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98]"
           >
-            Go to Home
+            {loading ? '⏳ Signing in...' : '🚀 Sign In'}
           </button>
-        </div>
+        </form>
+
+        <p className="mt-6 text-sm text-center text-white/50">
+          Don&apos;t have an account?{' '}
+          <span className="text-indigo-300 font-semibold underline cursor-pointer hover:text-white transition">
+            Sign up
+          </span>
+        </p>
       </div>
-    )}
-  </div>
-);
 
-
-
+      {/* Success Modal */}
+      {showSuccess && (
+        <div className="fixed inset-0 flex justify-center items-center bg-black/60 backdrop-blur-sm z-50">
+          <div className="bg-white rounded-2xl p-8 w-11/12 max-w-sm text-center shadow-2xl animate-fade-in">
+            <div className="text-5xl mb-4">🎉</div>
+            <h3 className="text-2xl font-bold text-emerald-600 mb-2">Login Successful!</h3>
+            <p className="text-gray-600 mb-6">
+              Welcome back, <span className="font-semibold text-gray-800">{username}</span>!
+            </p>
+            <button
+              onClick={handleSuccessClose}
+              className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 px-8 py-3 rounded-xl text-white font-semibold transition-all shadow-md"
+            >
+              Go to Dashboard
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
 
 export default LoginPage;

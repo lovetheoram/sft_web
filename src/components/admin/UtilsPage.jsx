@@ -1,6 +1,4 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../../api";
+import React, { useState } from "react";
 
 import BuildingManager from "./BuildingManager";
 import CategoryManager from "./CategoryManager";
@@ -8,26 +6,13 @@ import FlatManager from "./FlatManager";
 import SpecialChargeManager from "./SpecialChargeManager";
 
 const UtilsPage = () => {
-  const [buildings, setBuildings] = useState([]);
   const [activeTab, setActiveTab] = useState("buildings");
 
-  const token = localStorage.getItem("accessToken");
+  // Use canonical 'access_token' key (snake_case) — never camelCase 'accessToken'
+  const token = localStorage.getItem("access_token") || localStorage.getItem("token");
   const authHeader = {
     headers: { Authorization: `Bearer ${token}` },
   };
-
-  const fetchBuildings = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/building`, authHeader);
-      setBuildings(res.data);
-    } catch (err) {
-      console.error("Error fetching buildings", err);
-    }
-  };
-
-  useEffect(() => {
-    fetchBuildings();
-  }, []);
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
