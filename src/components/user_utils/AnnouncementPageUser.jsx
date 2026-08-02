@@ -1,50 +1,104 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../../api";
+import societyService from "../../services/societyService";
+import useToast from "../../hooks/useToast";
+import LoadingSpinner from "../common/LoadingSpinner";
 
 const AnnouncementPageUser = () => {
+  const { toast } = useToast();
   const [announcements, setAnnouncements] = useState([]);
-  const [feedback, setFeedback] = useState("");
-    const token = localStorage.getItem("accessToken");
-  const authHeader = {
-    headers: { Authorization: `Bearer ${token}` },
-  };
-  useEffect(() => {
-    fetchAnnouncements();
-  }, []);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => { fetchAnnouncements(); }, []);
 
   const fetchAnnouncements = async () => {
+    setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/announcements/`, authHeader);
-      setAnnouncements(res.data);
-    } catch {
-      setFeedback("❌ Failed to load announcements.");
+      const list = await societyService.getAnnouncements();
+      if (Array.isArray(list)) setAnnouncements(list);
+    } catch (err) {
+      console.error("Failed to load announcements", err);
+      toast.error("Failed to load announcements.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-4">
-      <h2 className="text-2xl font-bold mb-6">📢 Announcements</h2>
+    <div className="space-y-5 max-w-4xl mx-auto">
 
-      {announcements.length === 0 ? (
-        <p className="text-gray-600">No announcements available.</p>
-      ) : (
-        <ul className="space-y-4">
-          {announcements.map((a) => (
-            <li key={a.id} className="border p-4 rounded bg-white shadow">
-              <div className="flex justify-between items-center">
-                <h4 className="font-semibold text-lg">{a.title}</h4>
-                <span className="text-xs text-gray-500">
-                  {new Date(a.created_at).toLocaleString()}
-                </span>
-              </div>
-              <p className="text-gray-700 mt-2 whitespace-pre-wrap">{a.message}</p>
-            </li>
-          ))}
-        </ul>
+      {/* Header */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            📢 Society Announcements
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Official notices, maintenance schedules, and community updates
+          </p>
+        </div>
+        <button
+          onClick={fetchAnnouncements}
+          className="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-lg transition"
+        >
+          🔄 Refresh
+        </button>
+      </div>
+
+      {loading && (
+        <div className="py-12 flex justify-center">
+          <LoadingSpinner size="lg" label="Loading announcements..." />
+        </div>
       )}
 
-      {feedback && <p className="mt-4 text-red-600 font-medium">{feedback}</p>}
+      {!loading && (
+        <div className="space-y-3">
+          {announcements.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
+              <div className="text-3xl">📭</div>
+              <p className="text-slate-500 text-sm">No announcements published at this time.</p>
+            </div>
+          ) : (
+            announcements.map((a) => {
+              const isGlobal = !a.building;
+              return (
+                <div
+                  key={a.id}
+                  className={`bg-white border rounded-xl p-5 shadow-sm transition hover:shadow-md ${
+                    isGlobal ? "border-l-4 border-l-amber-400 border-slate-200" : "border-l-4 border-l-sky-400 border-slate-200"
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm">{isGlobal ? "🌐" : "📌"}</span>
+                      <h3 className="text-sm font-bold text-slate-900">{a.title}</h3>
+                      {isGlobal && (
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          Global
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {new Date(a.created_at).toLocaleDateString()} · {new Date(a.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
+
+                  <p className="text-sm text-slate-600 whitespace-pre-wrap leading-relaxed">
+                    {a.message}
+                  </p>
+
+                  <div className="flex items-center gap-2 mt-3 pt-2 border-t border-slate-100 text-[10px] text-slate-400">
+                    <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full" />
+                    <span>Verified Notice</span>
+                    {a.building && (
+                      <span className="ml-auto text-sky-600 font-semibold">Building Specific</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
     </div>
   );
 };

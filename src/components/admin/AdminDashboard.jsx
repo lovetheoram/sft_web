@@ -1,20 +1,17 @@
 import React, { useState } from "react";
-import { Menu, X } from "lucide-react";
 import AdminUserPanel from "./AdminUserPanel";
 import AdminIncomePanel from "./AdminIncomePanel";
 import AdminExpensePanel from "./AdminExpensePanel";
 import UtilsPage from "./UtilsPage";
 
 const AdminDashboard = () => {
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("users");
 
   const tabs = [
-    { key: "dashboard", label: "🏠 Dashboard" },
-    { key: "users", label: "👤 Users" },
-    { key: "utility", label: "📁 Utility" },
-    { key: "income", label: "💰 Income" },
-    { key: "expenses", label: "💸 Expenses" },
+    { key: "users", label: "Users", icon: "👤" },
+    { key: "utility", label: "Utility", icon: "📁" },
+    { key: "income", label: "Income Audit", icon: "💰" },
+    { key: "expenses", label: "Expense Audit", icon: "💸" },
   ];
 
   const renderTab = () => {
@@ -28,58 +25,51 @@ const AdminDashboard = () => {
       case "expenses":
         return <AdminExpensePanel />;
       default:
-        return (
-          <div className="p-6 text-center text-gray-700">
-            <h1 className="text-3xl font-bold text-indigo-700 mb-4">🏢 Admin Dashboard</h1>
-            <p className="text-lg text-gray-600">
-              Welcome, Admin! Select a section from the sidebar to manage your system data.
-            </p>
-          </div>
-        );
+        return <AdminUserPanel />;
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-gray-100">
-      {/* Mobile Header */}
-      <div className="lg:hidden flex items-center justify-between bg-white px-4 py-3 shadow-md">
-        <h1 className="text-xl font-bold text-indigo-600">Admin Panel</h1>
-        <button onClick={() => setSidebarOpen(!sidebarOpen)}>
-          {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
+    <div className="space-y-5">
+      {/* Header + Tab Selector */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            📈 Admin Analytics & Management
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            User management, building utilities, income audit verification, and expense review
+          </p>
+        </div>
+
+        {/* Tab Pills */}
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`
+                  px-3 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5
+                  ${isActive
+                    ? "bg-sky-600 text-white shadow-sm"
+                    : "bg-slate-50 text-slate-600 hover:bg-sky-50 hover:text-sky-700 border border-slate-200"
+                  }
+                `}
+              >
+                <span>{tab.icon}</span>
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Sidebar */}
-      <aside
-        className={`${
-          sidebarOpen ? "block" : "hidden"
-        } lg:block w-full lg:w-64 bg-white shadow-lg border-r transition-all duration-300 z-20`}
-      >
-        <div className="hidden lg:block px-6 py-5 border-b">
-          <h2 className="text-xl font-bold text-indigo-700">Admin Panel</h2>
-        </div>
-        <nav className="p-4 space-y-2">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => {
-                setActiveTab(tab.key);
-                setSidebarOpen(false);
-              }}
-              className={`w-full text-left px-4 py-2 rounded-md text-sm transition-all font-medium ${
-                activeTab === tab.key
-                  ? "bg-indigo-600 text-white shadow"
-                  : "hover:bg-indigo-100 text-gray-700"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 p-4 overflow-y-auto">{renderTab()}</main>
+      {/* Active Tab Content */}
+      <div>
+        {renderTab()}
+      </div>
     </div>
   );
 };

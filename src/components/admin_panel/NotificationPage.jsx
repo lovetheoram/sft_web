@@ -1,178 +1,235 @@
 import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../../api";
+import societyService from "../../services/societyService";
+import financeService from "../../services/financeService";
+import useToast from "../../hooks/useToast";
+import LoadingSpinner from "../common/LoadingSpinner";
 
-const NotificationPage = ({authHeader}) => {
+const NotificationPage = () => {
+  const { toast } = useToast();
   const [notifications, setNotifications] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
+  const [loading, setLoading] = useState(true);
 
-  
   const fetchNotifications = async () => {
+    setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/notifications/`, authHeader);
-      setNotifications(res.data);
-    } catch (error) {
-      console.error("Error fetching notifications", error);
+      const list = await societyService.getNotifications();
+      if (Array.isArray(list)) setNotifications(list);
+    } catch (err) {
+      console.error("Error fetching notifications", err);
+      toast.error("Failed to load notifications.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchNotifications();
-  }, []);
+  useEffect(() => { fetchNotifications(); }, []);
 
-  const handleView = async (notificationId) => {
+  const handleViewDetails = async (notificationId) => {
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/notifications/${notificationId}/`, authHeader);
-      setSelectedId(notificationId);
-      setSelectedDetail(res.data);
-    } catch (error) {
-      console.error("Error retrieving notification:", error);
+      const detail = await societyService.getNotification(notificationId);
+      setSelectedId(selectedId === notificationId ? null : notificationId);
+      setSelectedDetail(detail);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notificationId ? { ...n, seen: true } : n))
+      );
+    } catch (err) {
+      console.error("Error retrieving notification", err);
+      toast.error("Failed to load details.");
     }
   };
 
-  const handleAction = async (type) => {
-    if (!selectedDetail || !selectedDetail.income) return;
-
+  const handleVerifyOrReject = async (type) => {
+    if (!selectedDetail?.income?.id) return;
     const incomeId = selectedDetail.income.id;
-
     try {
-      const url =
-        type === "verify"
-          ? `${API_BASE_URL}/api/income/${incomeId}/verify/`
-          : `${API_BASE_URL}/api/income/${incomeId}/reject/`;
-
-      await axios.post(url, {}, authHeader);
+      if (type === "verify") {
+        await financeService.verifyIncome(incomeId);
+        toast.success("Payment verified!");
+      } else {
+        await financeService.rejectIncome(incomeId);
+        toast.warning("Payment rejected.");
+      }
       setSelectedDetail(null);
       setSelectedId(null);
       fetchNotifications();
-    } catch (error) {
-      console.error(`Error during ${type}:`, error);
+    } catch (err) {
+      console.error(`Error during ${type}`, err);
+      toast.error(`Failed to ${type} payment.`);
     }
   };
 
-  const getStatusLabel = (status) => {
-    if (status === "verified") return <span className="text-green-600">Verified</span>;
-    if (status === "fraud") return <span className="text-red-600">Rejected</span>;
-    return <span className="text-yellow-600">Pending</span>;
+  const getStatusBadge = (status) => {
+    const styles = {
+      verified: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      fraud: "bg-rose-50 text-rose-700 border-rose-200",
+    };
+    const labels = { verified: "✓ Verified", fraud: "✕ Rejected" };
+    const cls = styles[status] || "bg-amber-50 text-amber-700 border-amber-200";
+    const label = labels[status] || "◷ Pending";
+    return <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${cls}`}>{label}</span>;
   };
 
-  const filteredNotifications =
-    filterStatus === "all"
-      ? notifications
-      : notifications.filter((n) => n.income?.status === filterStatus);
+  const filtered = notifications.filter((n) => {
+    if (filterStatus === "all") return true;
+    if (filterStatus === "unread") return !n.seen;
+    if (filterStatus === "read") return n.seen;
+    return n.income?.status === filterStatus;
+  });
+
+  const unreadCount = notifications.filter((n) => !n.seen).length;
 
   return (
-    <div className="p-6 max-w-3xl mx-auto min-h-screen bg-gray-100 overflow-y-auto">
-      <h2 className="text-2xl font-bold mb-4">Notifications</h2>
+    <div className="space-y-5 max-w-4xl mx-auto">
 
-      {/* 🔽 Filter */}
-      <div className="mb-6">
-        <label className="block text-sm font-medium text-gray-700 mb-1">Filter by Status</label>
+      {/* Header + Filter */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            🔔 Notifications
+            {unreadCount > 0 && (
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                {unreadCount} new
+              </span>
+            )}
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">Payment verifications, audit alerts, and system updates</p>
+        </div>
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          className="w-full max-w-xs border rounded px-3 py-2 shadow-sm focus:outline-none focus:ring focus:border-blue-300"
+          className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-200"
         >
           <option value="all">All</option>
+          <option value="unread">Unread</option>
           <option value="pending">Pending</option>
           <option value="verified">Verified</option>
           <option value="fraud">Rejected</option>
         </select>
       </div>
 
-      {/* 🔔 Notification List */}
-      <ul className="space-y-4">
-        {filteredNotifications.length === 0 ? (
-          <p className="text-gray-500">No notifications found for selected status.</p>
-        ) : (
-          filteredNotifications.map((n) => (
-            <li key={n.id} className="p-4 border rounded shadow-sm bg-white">
-              <div className="font-medium text-lg">{n.message}</div>
-              {n.income ? (
-                <>
-                  <div className="text-sm text-gray-600">
-{/* <span className="mr-4">From: {n.income?.member?.user?.username || "Unknown"}</span> */}
-<span className="mr-4">
-  From: {
-    typeof n.income?.member === "object"
-      ? n.income.member?.user?.username || "Unknown"
-      : n.income?.member || "Unknown"
-  }
-</span>
+      {loading && (
+        <div className="py-12 flex justify-center">
+          <LoadingSpinner size="lg" label="Loading notifications..." />
+        </div>
+      )}
 
-                    <span>Income ID: {n.income.id}</span>
-                  </div>
-                  <div className="text-sm mt-1">
-                    Status: {getStatusLabel(n.income.status)} | Seen: {n.seen ? "Yes" : "No"}
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-red-500">Related income record not found.</p>
-              )}
-              <div className="text-xs text-gray-400 mt-1">
-                {new Date(n.created_at).toLocaleString()}
-              </div>
+      {!loading && (
+        <div className="space-y-3">
+          {filtered.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
+              <div className="text-3xl">📭</div>
+              <p className="text-slate-500 text-sm">No notifications matching filter.</p>
+            </div>
+          ) : (
+            filtered.map((n) => {
+              const isSelected = selectedId === n.id;
+              const isUnread = !n.seen;
+              const memberUsername =
+                typeof n.income?.member === "object"
+                  ? n.income.member?.user?.username || "Unknown"
+                  : n.income?.member || "Unknown";
 
-              <button
-                className="mt-3 mr-2 px-3 py-1 bg-indigo-600 text-white rounded hover:bg-indigo-700"
-                onClick={() => handleView(n.id)}
-              >
-                View Details
-              </button>
+              const isFraud = n.income?.status === "fraud";
+              const borderStyle = isFraud
+                ? "border-l-4 border-l-rose-500 bg-rose-50/30 border-rose-200"
+                : isUnread
+                ? "border-l-4 border-l-sky-500 border-slate-200"
+                : "border-slate-200";
 
-              {selectedId === n.id && selectedDetail && (
-                <div className="mt-4 border-t pt-4 text-sm space-y-2">
-                  <p><strong>Message:</strong> {selectedDetail.message}</p>
-                  {selectedDetail.income ? (
-                    <>
-                      <p><strong>Income ID:</strong> {selectedDetail.income.id}</p>
-                      <p><strong>Seen:</strong> {selectedDetail.seen ? "Yes" : "No"}</p>
-                      <p><strong>Status:</strong> {getStatusLabel(selectedDetail.income.status)}</p>
-
-                      {selectedDetail.income.payment_proof && (
-                        <p>
-                          <strong>Payment Proof:</strong>{" "}
-                          <a
-                            href={selectedDetail.income.payment_proof}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 underline"
-                          >
-                            View File
-                          </a>
+              return (
+                <div
+                  key={n.id}
+                  className={`bg-white border rounded-xl p-4 shadow-sm transition ${borderStyle}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 flex-1">
+                      <span className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${isFraud ? "bg-rose-500 animate-pulse" : isUnread ? "bg-sky-500" : "bg-slate-300"}`} />
+                      <div className="flex-1">
+                        <p className={`text-sm font-semibold leading-snug ${isFraud ? "text-rose-900 font-bold" : "text-slate-900"}`}>
+                          {isFraud && "🚨 "}
+                          {n.message}
                         </p>
-                      )}
+                        <p className="text-[10px] text-slate-400 mt-0.5 font-mono">
+                          {new Date(n.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    {n.income && getStatusBadge(n.income.status)}
+                  </div>
 
-                      {selectedDetail.income.status === "pending" && (
-                        <div className="flex gap-2 mt-2">
-                          <button
-                            onClick={() => handleAction("verify")}
-                            className="bg-green-600 text-white px-4 py-1 rounded hover:bg-green-700"
-                          >
-                            Verify
-                          </button>
-                          <button
-                            onClick={() => handleAction("reject")}
-                            className="bg-red-600 text-white px-4 py-1 rounded hover:bg-red-700"
-                          >
-                            Reject
-                          </button>
+                  {n.income && (
+                    <div className="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
+                      <span>👤 <strong className="text-slate-700">{memberUsername}</strong></span>
+                      <span>💰 ID: <strong className="text-sky-600 font-mono">#{n.income.id}</strong></span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 mt-3">
+                    <button
+                      onClick={() => handleViewDetails(n.id)}
+                      className="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-lg transition"
+                    >
+                      {isSelected ? "Hide" : "View Details"}
+                    </button>
+                    {!isUnread && (
+                      <span className="text-[10px] text-slate-400">✓ Read</span>
+                    )}
+                  </div>
+
+                  {/* Expanded Details */}
+                  {isSelected && selectedDetail && (
+                    <div className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-2 bg-slate-50 p-3 rounded-lg">
+                      <p><strong>Notice:</strong> {selectedDetail.message}</p>
+
+                      {selectedDetail.income ? (
+                        <div className="space-y-2">
+                          <p><strong>Status:</strong> {getStatusBadge(selectedDetail.income.status)}</p>
+
+                          {selectedDetail.income.payment_proof && (
+                            <p>
+                              <strong>Proof:</strong>{" "}
+                              <a
+                                href={selectedDetail.income.payment_proof}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sky-600 underline font-semibold hover:text-sky-800"
+                              >
+                                📄 View File
+                              </a>
+                            </p>
+                          )}
+
+                          {selectedDetail.income.status === "pending" && (
+                            <div className="flex gap-2 pt-2 border-t border-slate-200">
+                              <button
+                                onClick={() => handleVerifyOrReject("verify")}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-1.5 rounded-lg text-xs shadow-sm transition"
+                              >
+                                ✅ Verify
+                              </button>
+                              <button
+                                onClick={() => handleVerifyOrReject("reject")}
+                                className="bg-rose-600 hover:bg-rose-700 text-white font-semibold px-4 py-1.5 rounded-lg text-xs shadow-sm transition"
+                              >
+                                ❌ Reject
+                              </button>
+                            </div>
+                          )}
                         </div>
+                      ) : (
+                        <p className="text-rose-500">No associated income record.</p>
                       )}
-                    </>
-                  ) : (
-                    <p className="text-red-500">Income record not found for this notification.</p>
+                    </div>
                   )}
                 </div>
-              )}
-            </li>
-          ))
-        )}
-      </ul>
-
-      <div className="h-10"></div>
+              );
+            })
+          )}
+        </div>
+      )}
     </div>
   );
 };

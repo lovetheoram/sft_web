@@ -1,213 +1,242 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Line } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  LineElement,
-  PointElement,
-  CategoryScale,
-  LinearScale,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
-import { API_BASE_URL } from "../../api";
-
-ChartJS.register(LineElement, PointElement, CategoryScale, LinearScale, Title, Tooltip, Legend);
+import React, { useEffect, useState, useMemo } from "react";
+import { useAuth } from "../../context/AuthContext";
+import financeService from "../../services/financeService";
+import buildingService from "../../services/buildingService";
+import DataTable from "../common/DataTable";
+import LoadingSpinner from "../common/LoadingSpinner";
+import useToast from "../../hooks/useToast";
 
 const AdminIncomePanel = () => {
+  const { isSuperAdmin } = useAuth();
+  const { toast } = useToast();
+
   const [incomes, setIncomes] = useState([]);
-  const [filteredIncomes, setFilteredIncomes] = useState([]);
   const [buildings, setBuildings] = useState([]);
-  const [selectedBuilding, setSelectedBuilding] = useState(null);
+  const [selectedBuildingId, setSelectedBuildingId] = useState("");
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear());
+  const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState(null);
 
-  const token = localStorage.getItem("accessToken");
-  const authHeader = { headers: { Authorization: `Bearer ${token}` } };
-
+  // Load building list if Super Admin
   useEffect(() => {
-    getCurrentUser();
-    getBuildings();
-  }, []);
-
-  useEffect(() => {
-    if (user) {
-      fetchIncomes();
-    }
-  }, [user, selectedBuilding]);
-
-  useEffect(() => {
-    filterByYear(yearFilter);
-  }, [incomes, yearFilter]);
-
-  const getCurrentUser = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/currentUser/`, authHeader);
-      setUser(res.data);
-      if (res.data.flat === null) {
-        // Super admin - don't set building yet
-        setSelectedBuilding(null);
-      } else {
-        // Building admin - fix building
-        setSelectedBuilding(res.data.flat.building.id);
+    if (!isSuperAdmin) return;
+    const loadBuildings = async () => {
+      try {
+        const list = await buildingService.getBuildings();
+        if (Array.isArray(list) && list.length > 0) {
+          setBuildings(list);
+          setSelectedBuildingId(list[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load buildings", err);
       }
-    } catch (err) {
-      console.error("Error fetching user:", err);
-    }
-  };
+    };
+    loadBuildings();
+  }, [isSuperAdmin]);
 
-  const getBuildings = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/building/`, authHeader);
-      setBuildings(res.data);
-    } catch (err) {
-      console.error("Error fetching buildings:", err);
-    }
-  };
+  useEffect(() => {
+    fetchIncomes();
+  }, [selectedBuildingId]);
 
   const fetchIncomes = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/income/`, authHeader);
-      let data = res.data;
-
-      // Filter by selected building
-      if (user?.flat === null && selectedBuilding) {
-        // Super admin view by dropdown
-        data = data.filter((i) => i.building?.id === selectedBuilding);
-      } else if (user?.flat?.building?.id) {
-        // Building admin only sees their building
-        data = data.filter((i) => i.building?.id === user.flat.building.id);
+      const params = {};
+      if (isSuperAdmin && selectedBuildingId) {
+        params.building_id = selectedBuildingId;
       }
-
-      setIncomes(data);
+      const data = await financeService.getIncomes(params);
+      if (Array.isArray(data)) {
+        setIncomes(data);
+      }
     } catch (err) {
-      console.error("Error fetching income data:", err);
+      console.error("Error fetching income list", err);
+      toast.error("Failed to load income records.");
     } finally {
       setLoading(false);
     }
   };
 
-  const filterByYear = (year) => {
-    const parsedYear = parseInt(year);
-    const filtered = incomes.filter((i) => {
-      const incomeYear = new Date(i.date).getFullYear();
-      return incomeYear === parsedYear;
+  const handleVerify = async (id) => {
+    try {
+      await financeService.verifyIncome(id);
+      toast.success(`Income #${id} verified successfully!`);
+      fetchIncomes();
+    } catch (err) {
+      console.error("Verification failed", err);
+      toast.error("Failed to verify income.");
+    }
+  };
+
+  const handleReject = async (id) => {
+    try {
+      await financeService.rejectIncome(id);
+      toast.warning(`Income #${id} flagged & rejected.`);
+      fetchIncomes();
+    } catch (err) {
+      console.error("Rejection failed", err);
+      toast.error("Failed to reject income.");
+    }
+  };
+
+  // Filtered rows for DataTable
+  const filteredRows = useMemo(() => {
+    return incomes.filter((item) => {
+      const itemYear = new Date(item.date).getFullYear();
+      if (yearFilter && itemYear !== Number(yearFilter)) return false;
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      return true;
     });
-    setFilteredIncomes(filtered);
-  };
+  }, [incomes, yearFilter, statusFilter]);
 
-  const formatMember = (i) => {
-    const user = i.member?.user;
-    const flat = user?.flat;
-    const building = flat?.building;
-    return `${user?.username || "-"} (${building?.name || "-"} - ${flat?.number || "-"})`;
-  };
-
-  const chartData = {
-    labels: filteredIncomes.map((i) => new Date(i.date).toLocaleDateString()),
-    datasets: [
-      {
-        label: "Income Over Time",
-        data: filteredIncomes.map((i) => i.amount),
-        borderColor: "#3b82f6",
-        backgroundColor: "#93c5fd",
-        fill: false,
-        tension: 0.3,
+  const columns = [
+    { key: "id", label: "Txn ID", render: (v) => <span className="font-mono font-bold text-xs">#{v}</span> },
+    {
+      key: "member",
+      label: "Member / Flat",
+      render: (_, row) => {
+        const u = typeof row.member === "object" ? row.member?.user : null;
+        const username = u?.username || (typeof row.member === "string" ? row.member : "—");
+        const flatNum = u?.flat?.number || "—";
+        return (
+          <div>
+            <p className="font-semibold text-slate-900 text-xs">{username}</p>
+            <p className="text-[10px] text-slate-400 font-mono">Flat {flatNum}</p>
+          </div>
+        );
       },
-    ],
-  };
-
-  const chartOptions = {
-    responsive: true,
-    plugins: {
-      legend: { position: "top" },
-      title: { display: true, text: "Income Chart" },
     },
-  };
+    {
+      key: "amount",
+      label: "Amount",
+      align: "right",
+      render: (v) => <span className="font-bold font-mono text-emerald-700">₹{Number(v || 0).toLocaleString()}</span>,
+    },
+    { key: "date", label: "Date", render: (v) => <span className="font-mono text-slate-500 text-xs">{v}</span> },
+    {
+      key: "status",
+      label: "Status",
+      render: (v) => {
+        const styles = {
+          verified: "bg-emerald-50 text-emerald-700 border-emerald-200",
+          fraud: "bg-rose-50 text-rose-700 border-rose-200",
+        };
+        const labels = { verified: "✓ Verified", fraud: "✕ Rejected" };
+        const cls = styles[v] || "bg-amber-50 text-amber-700 border-amber-200";
+        return <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${cls}`}>{labels[v] || "◷ Pending"}</span>;
+      },
+    },
+    {
+      key: "description",
+      label: "Remarks / Proof",
+      render: (v, row) => (
+        <div className="space-y-0.5">
+          <p className="text-xs text-slate-600 truncate max-w-[150px]">{v || "—"}</p>
+          {row.payment_proof && (
+            <a href={row.payment_proof} target="_blank" rel="noopener noreferrer" className="text-[10px] text-sky-600 underline font-semibold">
+              📄 View Proof
+            </a>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      label: "Override Actions",
+      align: "right",
+      sortable: false,
+      render: (_, row) => (
+        <div className="flex items-center justify-end gap-1.5">
+          {row.status !== "verified" && (
+            <button
+              onClick={() => handleVerify(row.id)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] px-2.5 py-1 rounded-md transition shadow-sm"
+              title="Approve / Verify Income"
+            >
+              ✓ Approve
+            </button>
+          )}
+          {row.status !== "fraud" && (
+            <button
+              onClick={() => handleReject(row.id)}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[10px] px-2.5 py-1 rounded-md transition shadow-sm"
+              title="Reject Income"
+            >
+              ✕ Reject
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
-    <div className="max-w-6xl mx-auto p-6 bg-white shadow rounded">
-      <h2 className="text-xl font-bold mb-4">Admin Income Overview</h2>
+    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+      {/* Controls Bar */}
+      <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            💰 Income Ledger & Override Control
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Audit, verify, or override income records submitted by members
+          </p>
+        </div>
 
-      {/* Building Filter (Only for Super Admins) */}
-      {user?.flat === null && (
-        <div className="mb-4">
-          <label className="mr-2 font-medium">Select Building:</label>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Building Switcher (Super Admin only) */}
+          {isSuperAdmin && (
+            <select
+              value={selectedBuildingId}
+              onChange={(e) => setSelectedBuildingId(e.target.value)}
+              className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
+            >
+              {buildings.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          )}
+
+          {/* Year Filter */}
           <select
-            value={selectedBuilding || ""}
-            onChange={(e) => setSelectedBuilding(parseInt(e.target.value))}
-            className="border px-3 py-1 rounded"
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+            className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
           >
-            {/* <option value="">-- Select --</option> */}
-            {buildings.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
+            {[...Array(5)].map((_, i) => {
+              const y = new Date().getFullYear() - i;
+              return <option key={y} value={y}>{y}</option>;
+            })}
+          </select>
+
+          {/* Status Filter */}
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
+          >
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="verified">Verified</option>
+            <option value="fraud">Rejected</option>
           </select>
         </div>
-      )}
-
-      {/* Year Filter */}
-      <div className="mb-4">
-        <label className="mr-2 font-medium">Filter by Year:</label>
-        <select
-          value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
-          className="border px-3 py-1 rounded"
-        >
-          {Array.from({ length: 5 }, (_, i) => {
-            const y = new Date().getFullYear() - i;
-            return (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            );
-          })}
-        </select>
       </div>
 
-      {/* Table */}
       {loading ? (
-        <p>Loading...</p>
-      ) : filteredIncomes.length === 0 ? (
-        <p className="text-gray-500">No income data for {yearFilter}.</p>
-      ) : (
-        <div className="overflow-x-auto mb-6">
-          <table className="w-full border text-sm">
-            <thead className="bg-gray-100">
-              <tr>
-                <th className="border px-2 py-1">ID</th>
-                <th className="border px-2 py-1">Member</th>
-                <th className="border px-2 py-1">Amount</th>
-                <th className="border px-2 py-1">Date</th>
-                <th className="border px-2 py-1">Status</th>
-                <th className="border px-2 py-1">Transaction ID</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredIncomes.map((i) => (
-                <tr key={i.id}>
-                  <td className="border px-2 py-1">{i.id}</td>
-                  <td className="border px-2 py-1">{formatMember(i)}</td>
-                  <td className="border px-2 py-1">{i.amount}</td>
-                  <td className="border px-2 py-1">{i.date}</td>
-                  <td className="border px-2 py-1">{i.status}</td>
-                  <td className="border px-2 py-1">{i.transaction_id}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="py-8 flex justify-center">
+          <LoadingSpinner size="md" label="Loading income records..." />
         </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filteredRows}
+          searchKeys={["id", "date", "description"]}
+          emptyIcon="💰"
+          emptyMessage="No income records matching filters."
+          compact
+        />
       )}
-
-      {/* Chart */}
-      <div className="bg-gray-100 p-4 rounded shadow">
-        <Line data={chartData} options={chartOptions} />
-      </div>
     </div>
   );
 };
