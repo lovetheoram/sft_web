@@ -1,194 +1,159 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { Line } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  LineElement,
-  PointElement,
-  CategoryScale,
-  LinearScale,
-  Title,
-  Tooltip,
-  Legend,
-} from "chart.js";
-import { API_BASE_URL } from "../../api";
-
-ChartJS.register(LineElement, PointElement, CategoryScale, LinearScale, Title, Tooltip, Legend);
+import React, { useEffect, useState, useMemo } from "react";
+import { useAuth } from "../../context/AuthContext";
+import financeService from "../../services/financeService";
+import buildingService from "../../services/buildingService";
+import DataTable from "../common/DataTable";
+import LoadingSpinner from "../common/LoadingSpinner";
+import useToast from "../../hooks/useToast";
 
 const AdminExpensePanel = () => {
+  const { isSuperAdmin } = useAuth();
+  const { toast } = useToast();
+
   const [expenses, setExpenses] = useState([]);
-  const [filteredExpenses, setFilteredExpenses] = useState([]);
   const [buildings, setBuildings] = useState([]);
-  const [selectedBuilding, setSelectedBuilding] = useState(null);
+  const [selectedBuildingId, setSelectedBuildingId] = useState("");
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear());
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState(null);
-
-  const token = localStorage.getItem("accessToken");
-  const authHeader = { headers: { Authorization: `Bearer ${token}` } };
 
   useEffect(() => {
-    getCurrentUser();
-    getBuildings();
-  }, []);
-
-  useEffect(() => {
-    if (user) fetchExpenses();
-  }, [user, selectedBuilding]);
-
-  useEffect(() => {
-    filterByYear(yearFilter);
-  }, [expenses, yearFilter]);
-
-  const getCurrentUser = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/currentUser/`, authHeader);
-      setUser(res.data);
-      if (!res.data.flat) {
-        // super admin
-        setSelectedBuilding(null);
-      } else {
-        setSelectedBuilding(res.data.flat.building.id);
+    if (!isSuperAdmin) return;
+    const loadBuildings = async () => {
+      try {
+        const list = await buildingService.getBuildings();
+        if (Array.isArray(list) && list.length > 0) {
+          setBuildings(list);
+          setSelectedBuildingId(list[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load buildings", err);
       }
-    } catch (err) {
-      console.error("Error fetching user:", err);
-    }
-  };
+    };
+    loadBuildings();
+  }, [isSuperAdmin]);
 
-  const getBuildings = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/building/`, authHeader);
-      setBuildings(res.data);
-      if (res.data.length > 0 && selectedBuilding === null && user?.flat === null) {
-        setSelectedBuilding(res.data[0].id);
-      }
-    } catch (err) {
-      console.error("Error fetching buildings:", err);
-    }
-  };
+  useEffect(() => {
+    fetchExpenses();
+  }, [selectedBuildingId]);
 
   const fetchExpenses = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/expense/`, authHeader);
-      let data = res.data;
-
-      if (!user?.flat && selectedBuilding) {
-        data = data.filter((e) => e.building?.id === selectedBuilding);
-      } else if (user?.flat) {
-        data = data.filter((e) => e.building?.id === user.flat.building.id);
+      const params = {};
+      if (isSuperAdmin && selectedBuildingId) {
+        params.building_id = selectedBuildingId;
       }
-      setExpenses(data);
+      const data = await financeService.getExpenses(params);
+      if (Array.isArray(data)) {
+        setExpenses(data);
+      }
     } catch (err) {
-      console.error("Error fetching expense data:", err);
+      console.error("Error fetching expenses", err);
+      toast.error("Failed to load expense records.");
     } finally {
       setLoading(false);
     }
   };
 
-  const filterByYear = (year) => {
-    const parsedYear = parseInt(year);
-    const filtered = expenses.filter((e) => new Date(e.date).getFullYear() === parsedYear);
-    setFilteredExpenses(filtered);
-  };
+  const filteredRows = useMemo(() => {
+    return expenses.filter((item) => {
+      const itemYear = new Date(item.date).getFullYear();
+      if (yearFilter && itemYear !== Number(yearFilter)) return false;
+      return true;
+    });
+  }, [expenses, yearFilter]);
 
-  const chartData = {
-    labels: filteredExpenses.map((e) => new Date(e.date).toLocaleDateString()),
-    datasets: [
-      {
-        label: "Expense Over Time",
-        data: filteredExpenses.map((e) => e.amount),
-        borderColor: "#ef4444",
-        backgroundColor: "#fca5a5",
-        fill: false,
-        tension: 0.3,
+  const columns = [
+    { key: "id", label: "ID", render: (v) => <span className="font-mono font-bold text-xs">#{v}</span> },
+    {
+      key: "category",
+      label: "Category",
+      render: (v) => {
+        const catName = typeof v === "object" ? v?.name : v || "General";
+        return (
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+            {catName}
+          </span>
+        );
       },
-    ],
-  };
-
-  const chartOptions = {
-    responsive: true,
-    plugins: {
-      legend: { position: "top" },
-      title: { display: true, text: "Expense Chart" },
     },
-  };
+    {
+      key: "amount",
+      label: "Outflow Amount",
+      align: "right",
+      render: (v) => <span className="font-bold font-mono text-rose-600">₹{Number(v || 0).toLocaleString()}</span>,
+    },
+    { key: "date", label: "Date", render: (v) => <span className="font-mono text-slate-500 text-xs">{v}</span> },
+    { key: "description", label: "Vendor / Notes", render: (v) => <span className="text-xs text-slate-600 truncate max-w-[200px]">{v || "—"}</span> },
+    {
+      key: "bill_attachment",
+      label: "Invoice",
+      align: "right",
+      render: (v) => (
+        v ? (
+          <a href={v} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-600 underline font-semibold">
+            📄 Invoice
+          </a>
+        ) : (
+          <span className="text-slate-300 text-xs">—</span>
+        )
+      ),
+    },
+  ];
 
   return (
-    <div className="max-w-6xl mx-auto p-6 bg-white shadow rounded">
-      <h2 className="text-xl font-bold mb-4">Admin Expense Overview</h2>
+    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+      {/* Controls Bar */}
+      <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            🧾 Expense Audit Ledger
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Operational expense outflows, vendor invoices, and category breakdowns
+          </p>
+        </div>
 
-      {user && !user.flat && (
-        <div className="mb-4">
-          <label className="mr-2 font-medium">Select Building:</label>
+        <div className="flex flex-wrap items-center gap-2">
+          {isSuperAdmin && (
+            <select
+              value={selectedBuildingId}
+              onChange={(e) => setSelectedBuildingId(e.target.value)}
+              className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
+            >
+              {buildings.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          )}
+
           <select
-            value={selectedBuilding || ""}
-            onChange={(e) => setSelectedBuilding(parseInt(e.target.value))}
-            className="border px-3 py-1 rounded"
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+            className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
           >
-            {buildings.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
+            {[...Array(5)].map((_, i) => {
+              const y = new Date().getFullYear() - i;
+              return <option key={y} value={y}>{y}</option>;
+            })}
           </select>
         </div>
-      )}
-
-      <div className="mb-4">
-        <label className="mr-2 font-medium">Filter by Year:</label>
-        <select
-          value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
-          className="border px-3 py-1 rounded"
-        >
-          {Array.from({ length: 5 }, (_, i) => {
-            const y = new Date().getFullYear() - i;
-            return (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            );
-          })}
-        </select>
       </div>
 
       {loading ? (
-        <p>Loading...</p>
-      ) : filteredExpenses.length === 0 ? (
-        <p className="text-gray-500">No expense data for {yearFilter}.</p>
-      ) : (
-        <div className="overflow-x-auto mb-6">
-          <table className="w-full border text-sm">
-            <thead className="bg-gray-100">
-              <tr>
-                <th className="border px-2 py-1">ID</th>
-                <th className="border px-2 py-1">Category</th>
-                <th className="border px-2 py-1">Amount</th>
-                <th className="border px-2 py-1">Date</th>
-                <th className="border px-2 py-1">Description</th>
-                <th className="border px-2 py-1">Bill Number</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredExpenses.map((e) => (
-                <tr key={e.id}>
-                  <td className="border px-2 py-1">{e.id}</td>
-                  <td className="border px-2 py-1">{e.category?.name}</td>
-                  <td className="border px-2 py-1">{e.amount}</td>
-                  <td className="border px-2 py-1">{e.date}</td>
-                  <td className="border px-2 py-1">{e.description}</td>
-                  <td className="border px-2 py-1">{e.bill_number}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="py-8 flex justify-center">
+          <LoadingSpinner size="md" label="Loading expenses..." />
         </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filteredRows}
+          searchKeys={["id", "date", "description"]}
+          emptyIcon="🧾"
+          emptyMessage="No expense records matching filters."
+          compact
+        />
       )}
-
-      <div className="bg-gray-100 p-4 rounded shadow">
-        <Line data={chartData} options={chartOptions} />
-      </div>
     </div>
   );
 };

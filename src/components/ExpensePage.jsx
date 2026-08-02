@@ -1,188 +1,256 @@
-import React, { useEffect, useState, useRef } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../api";
+import React, { useState, useEffect } from "react";
+import financeService from "../services/financeService";
+import buildingService from "../services/buildingService";
+import useToast from "../hooks/useToast";
+import LoadingSpinner from "./common/LoadingSpinner";
 
 const ExpensePage = () => {
+  const { toast } = useToast();
+
+  const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState("");
   const [amount, setAmount] = useState("");
-  const [month, setMonth] = useState("");
-  const [note, setNote] = useState("");
-  const [message, setMessage] = useState("");
+  const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [description, setDescription] = useState("");
+  const [billAttachment, setBillAttachment] = useState(null);
   const [expenses, setExpenses] = useState([]);
-  const [buildingId, setBuildingId] = useState(null);
-  const amountInputRef = useRef(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  const token = localStorage.getItem("accessToken");
-  const authHeader = {
-    headers: { Authorization: `Bearer ${token}` },
-  };
+  useEffect(() => { fetchInitialData(); }, []);
 
-  const fetchBuilding = async () => {
+  const fetchInitialData = async () => {
+    setLoading(true);
+    setError("");
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/building/my_building/`, authHeader);
-      setBuildingId(res.data.id);
+      const [catRes, expRes] = await Promise.all([
+        buildingService.getCategories().catch(() => []),
+        financeService.getExpenses().catch(() => []),
+      ]);
+      const catList = Array.isArray(catRes) ? catRes : (catRes?.results || []);
+      setCategories(catList);
+
+      const expList = Array.isArray(expRes) ? expRes : (expRes?.results || []);
+      setExpenses(expList);
     } catch (err) {
-      console.error("❌ Could not fetch building for admin.", err);
-      setMessage("❌ You must be a building admin to add expenses.");
+      console.error("Error fetching expense data", err);
+      setError("Failed to load data.");
+    } finally {
+      setLoading(false);
     }
   };
-
-  const fetchCategories = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/categories/`, authHeader);
-      setCategories(res.data);
-    } catch (err) {
-      console.error("Failed to fetch categories", err);
-    }
-  };
-
-  const fetchExpenses = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/expense/`, authHeader);
-      setExpenses(res.data);
-    } catch (err) {
-      console.error("Failed to fetch expenses", err);
-    }
-  };
-
-  useEffect(() => {
-    fetchBuilding();
-    fetchCategories();
-    fetchExpenses();
-  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!buildingId) {
-      setMessage("❌ You are not authorized to add expenses.");
+    if (!amount || Number(amount) <= 0) {
+      toast.warning("Please enter a valid amount.");
       return;
     }
-
-    if (!selectedCategory || !amount || !month) {
-      setMessage("⚠️ All fields except note are required.");
+    if (!categoryId) {
+      toast.warning("Please select a category.");
       return;
     }
+    setSubmitting(true);
+    const formData = new FormData();
+    formData.append("amount", amount);
+    formData.append("category", categoryId);
+    formData.append("date", expenseDate || new Date().toISOString().split("T")[0]);
+    if (description) formData.append("description", description);
+    if (billAttachment) formData.append("bill_attachment", billAttachment);
 
     try {
-      await axios.post(
-        `${API_BASE_URL}/api/expense/`,
-        {
-          category_id: selectedCategory,
-          amount,
-          date: `${month}-01`,
-          description: note,
-          building_id: buildingId,
-        },
-        authHeader
-      );
-
-      setMessage("✅ Expense added successfully!");
-      setAmount("");
-      setSelectedCategory("");
-      setMonth("");
-      setNote("");
-      fetchExpenses();
-      amountInputRef.current?.focus();
+      await financeService.createExpense(formData);
+      toast.success("Expense logged!");
+      setAmount(""); setDescription(""); setCategoryId(""); setBillAttachment(null);
+      setExpenseDate(new Date().toISOString().split("T")[0]);
+      fetchInitialData();
     } catch (err) {
-      console.error("Failed to add expense", err.response?.data || err);
-      setMessage("❌ Failed to add expense.");
+      console.error("Expense error", err);
+      const msg = err?.response?.data?.detail || err?.response?.data?.amount?.[0] || "Failed to record expense.";
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const inputCls = "w-full max-w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition truncate";
+
   return (
-    <div className="max-w-2xl mx-auto bg-white p-6 rounded shadow">
-      <h2 className="text-xl font-semibold mb-4">Add Expense</h2>
+    <div className="space-y-6 max-w-5xl mx-auto">
 
-      {message && (
-        <p className={`mb-4 text-sm ${message.startsWith("✅") ? "text-green-700" : "text-red-700"}`}>
-          {message}
-        </p>
-      )}
+      {/* Header */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            💸 Expense Management
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Record society maintenance payouts, bill payments, and operational costs
+          </p>
+        </div>
+        <button
+          onClick={fetchInitialData}
+          className="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-lg transition"
+        >
+          🔄 Refresh
+        </button>
+      </div>
 
-      {buildingId && (
+      {/* Expense Form */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-5">
+        <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">
+          New Expense Entry
+        </h2>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block mb-1 font-medium">Category</label>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="w-full border px-3 py-2 rounded"
-              required
-            >
-              <option value="">-- Select Category --</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="min-w-0">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Category *</label>
+              <select
+                id="expense-category-select"
+                required
+                className={`${inputCls} cursor-pointer`}
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+              >
+                <option value="" className="text-slate-400">Select category...</option>
+                {loading && categories.length === 0 ? (
+                  <option value="" disabled className="text-slate-400">Loading categories...</option>
+                ) : (
+                  categories.map((c) => (
+                    <option key={c.id} value={c.id} className="text-slate-800 py-1">
+                      {c.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Expense Date *</label>
+              <input
+                id="expense-date-input"
+                type="date"
+                required
+                className={inputCls}
+                value={expenseDate}
+                onChange={(e) => setExpenseDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount (₹) *</label>
+              <input
+                id="expense-amount-input"
+                type="number"
+                step="0.01"
+                required
+                className={`${inputCls} font-mono font-bold text-base`}
+                placeholder="e.g. 15000"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
           </div>
 
           <div>
-            <label className="block mb-1 font-medium">Amount (₹)</label>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Description</label>
             <input
-              type="number"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              ref={amountInputRef}
-              className="w-full border px-3 py-2 rounded"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1 font-medium">Month</label>
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="w-full border px-3 py-2 rounded"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1 font-medium">Note (Optional)</label>
-            <input
+              id="expense-description-input"
               type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="w-full border px-3 py-2 rounded"
+              className={inputCls}
+              placeholder="e.g. Elevator maintenance payout"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Invoice Attachment (optional)</label>
+            <input
+              id="expense-bill-file-input"
+              type="file"
+              accept="image/*,.pdf"
+              onChange={(e) => e.target.files?.[0] && setBillAttachment(e.target.files[0])}
+              className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-100 file:text-sky-700 hover:file:bg-sky-200 transition"
+            />
+            {billAttachment && (
+              <p className="text-xs text-sky-600 mt-1">📎 {billAttachment.name} ({Math.round(billAttachment.size / 1024)} KB)</p>
+            )}
           </div>
 
           <button
+            id="expense-submit-btn"
             type="submit"
-            className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+            disabled={submitting}
+            className="w-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-sm py-2.5 rounded-lg shadow-sm transition"
           >
-            Add Expense
+            {submitting ? "Logging..." : "Record Expense"}
           </button>
         </form>
-      )}
+      </div>
 
-      <h3 className="text-lg font-semibold mt-8 mb-2">Expense Records</h3>
-      <table className="w-full border text-sm">
-        <thead className="bg-gray-100">
-          <tr>
-            <th className="border px-3 py-2">Category</th>
-            <th className="border px-3 py-2">Amount (₹)</th>
-            <th className="border px-3 py-2">Date</th>
-            <th className="border px-3 py-2">Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {expenses.map((exp) => (
-            <tr key={exp.id}>
-              <td className="border px-3 py-2">{exp.category?.name || exp.category}</td>
-              <td className="border px-3 py-2 text-right">₹{exp.amount}</td>
-              <td className="border px-3 py-2">{exp.date}</td>
-              <td className="border px-3 py-2">{exp.description}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Expense History */}
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h2 className="text-sm font-bold text-slate-900">📋 Expense Ledger</h2>
+          <span className="text-xs text-slate-400">{expenses.length} records</span>
+        </div>
+
+        {loading ? (
+          <div className="py-6 flex justify-center">
+            <LoadingSpinner size="md" label="Loading..." />
+          </div>
+        ) : error ? (
+          <p className="text-rose-600 text-xs text-center py-4">{error}</p>
+        ) : expenses.length === 0 ? (
+          <div className="bg-slate-50 border border-slate-200 rounded-lg p-8 text-center space-y-2">
+            <div className="text-3xl">🧾</div>
+            <p className="text-slate-500 text-sm">No expenses recorded yet.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-sky-50 text-slate-700 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3">ID</th>
+                  <th className="px-4 py-3">Category</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Description</th>
+                  <th className="px-4 py-3 text-right">Invoice</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {expenses.map((e, idx) => {
+                  const catName = typeof e.category === "object" ? e.category?.name : e.category || "General";
+                  return (
+                    <tr key={e.id || idx} className={`transition ${idx % 2 === 0 ? "bg-white" : "bg-slate-50/60"} hover:bg-sky-50/50`}>
+                      <td className="px-4 py-3 font-mono font-semibold text-slate-800 text-xs">#{e.id}</td>
+                      <td className="px-4 py-3">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                          {catName}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-bold font-mono text-rose-600">₹{Number(e.amount || 0).toLocaleString()}</td>
+                      <td className="px-4 py-3 font-mono text-slate-500 text-xs">{e.date}</td>
+                      <td className="px-4 py-3 text-slate-500 text-xs max-w-[200px] truncate">{e.description || "—"}</td>
+                      <td className="px-4 py-3 text-right">
+                        {e.bill_attachment ? (
+                          <a href={e.bill_attachment} target="_blank" rel="noopener noreferrer" className="text-sky-600 hover:text-sky-800 font-semibold text-xs underline">
+                            Invoice
+                          </a>
+                        ) : (
+                          <span className="text-slate-300 text-xs">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

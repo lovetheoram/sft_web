@@ -11,7 +11,7 @@ const AdminUserPanel = () => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const token = localStorage.getItem("accessToken");
+  const token = localStorage.getItem("access_token") || localStorage.getItem("token");
   const authHeader = { headers: { Authorization: `Bearer ${token}` } };
 
   useEffect(() => {
