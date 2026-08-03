@@ -41,7 +41,7 @@ const ServerWarmupModal = ({ isOpen, onClose }) => {
     // Health check polling loop (every 2.5 seconds)
     const checkHealth = async () => {
       try {
-        const response = await api.get('/api/health/', { timeout: 4000 });
+        const response = await api.get('/health/', { timeout: 4000 });
         if (response.status === 200 && isMounted) {
           setIsWarmedUp(true);
           setProgress(100);
