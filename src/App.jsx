@@ -14,6 +14,7 @@ import AdminDashboard from './components/admin/AdminDashboard';
 
 // Common Components
 import FloatingChatWidget from './components/common/FloatingChatWidget';
+import ServerWarmupModal from './components/common/ServerWarmupModal';
 import { ToastContainer } from './components/common/Toast';
 import useToast from './hooks/useToast';
 import useLogger from './hooks/useLogger';
@@ -27,6 +28,7 @@ const App = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [isWarmupOpen, setIsWarmupOpen] = useState(true);
 
   const userMenuRef = useRef(null);
 
@@ -437,6 +439,9 @@ const App = () => {
 
       {/* ─── Global Toast Notifications ──────────────────────────── */}
       <ToastContainer toasts={toasts} onClose={dismissToast} />
+
+      {/* ─── Server & DB Warmup Progress Modal ────────────────────── */}
+      <ServerWarmupModal isOpen={isWarmupOpen} onClose={() => setIsWarmupOpen(false)} />
     </div>
   );
 };

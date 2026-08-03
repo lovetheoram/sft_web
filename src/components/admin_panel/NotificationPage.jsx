@@ -15,8 +15,13 @@ const NotificationPage = () => {
   const fetchNotifications = async () => {
     setLoading(true);
     try {
-      const list = await societyService.getNotifications();
-      if (Array.isArray(list)) setNotifications(list);
+      const response = await societyService.getNotifications();
+      const list = Array.isArray(response)
+        ? response
+        : response?.results && Array.isArray(response.results)
+        ? response.results
+        : [];
+      setNotifications(list);
     } catch (err) {
       console.error("Error fetching notifications", err);
       toast.error("Failed to load notifications.");
