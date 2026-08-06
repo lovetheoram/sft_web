@@ -4,41 +4,45 @@ import { Server, Database, Activity, RefreshCw, CheckCircle2 } from 'lucide-reac
 
 /**
  * ServerWarmupModal component.
- * Displays a 60-second animated warmup progress modal when Render or Neon DB is waking from sleep.
- * Continuously polls /api/health/ until backend is responsive, then automatically dismisses.
+ * Continuous server & DB health lookup component mounted globally in App.jsx.
+ * Works seamlessly across all routes whether the user is logged in or logged out.
+ * 
+ * - Silently polls /api/health/ every 20 seconds when online.
+ * - If connection fails or backend sleeps, opens full progress overlay and polls every 2.5s.
+ * - Automatically dismisses once backend & DB respond with 200 OK.
  */
-const ServerWarmupModal = ({ isOpen, onClose }) => {
+const ServerWarmupModal = () => {
+  const [isVisible, setIsVisible] = useState(true);
   const [progress, setProgress] = useState(5);
   const [statusMessage, setStatusMessage] = useState('Initializing server connection...');
   const [isWarmedUp, setIsWarmedUp] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-
     let isMounted = true;
     let progressTimer = null;
     let pollTimer = null;
 
-    // Smoothly increment progress bar towards 95% over 60 seconds
-    progressTimer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 95) return 95;
-        const increment = Math.random() * 2 + 1;
-        const next = prev + increment;
-        
-        if (next > 75) {
-          setStatusMessage('Almost ready! Finalizing database handshake...');
-        } else if (next > 45) {
-          setStatusMessage('Warming up Neon database connection pool...');
-        } else if (next > 20) {
-          setStatusMessage('Booting Render web service container...');
-        }
-        return next;
-      });
-    }, 1000);
+    const startProgressAnimation = () => {
+      if (progressTimer) clearInterval(progressTimer);
+      progressTimer = setInterval(() => {
+        setProgress((prev) => {
+          if (prev >= 95) return 95;
+          const increment = Math.random() * 2 + 1;
+          const next = prev + increment;
+          
+          if (next > 75) {
+            setStatusMessage('Almost ready! Finalizing database handshake...');
+          } else if (next > 45) {
+            setStatusMessage('Warming up database connection pool...');
+          } else if (next > 20) {
+            setStatusMessage('Booting server container...');
+          }
+          return next;
+        });
+      }, 1000);
+    };
 
-    // Health check polling loop (every 2.5 seconds)
     const checkHealth = async () => {
       try {
         const response = await api.get('/health/', { timeout: 4000 });
@@ -46,24 +50,34 @@ const ServerWarmupModal = ({ isOpen, onClose }) => {
           setIsWarmedUp(true);
           setProgress(100);
           setStatusMessage('Server online & ready!');
-          clearInterval(progressTimer);
-          clearInterval(pollTimer);
+          if (progressTimer) clearInterval(progressTimer);
+          
+          // Auto-dismiss modal overlay after short success indicator
           setTimeout(() => {
-            if (isMounted) onClose();
+            if (isMounted) setIsVisible(false);
           }, 800);
         }
-      } catch {
-        // Continue polling quietly while server is spinning up
+      } catch (err) {
+        if (isMounted) {
+          // Connection lost or warming up -> show modal overlay & start progress animation
+          setIsVisible(true);
+          setIsWarmedUp(false);
+          setFailed(false);
+          startProgressAnimation();
+        }
       }
     };
 
-    // Initial check right away
+    // Initial load check
+    startProgressAnimation();
     checkHealth();
-    pollTimer = setInterval(checkHealth, 2500);
 
-    // If 65 seconds elapse without 200 OK, mark failed
+    // Health check polling loop: fast (2.5s) when modal is open/reconnecting, normal (20s) when online
+    pollTimer = setInterval(checkHealth, isVisible ? 2500 : 20000);
+
+    // Timeout alert if sleeping takes longer than 65s
     const maxTimer = setTimeout(() => {
-      if (isMounted && !isWarmedUp) {
+      if (isMounted && !isWarmedUp && isVisible) {
         setFailed(true);
         setStatusMessage('Server is taking longer than expected. Click reload.');
       }
@@ -71,13 +85,13 @@ const ServerWarmupModal = ({ isOpen, onClose }) => {
 
     return () => {
       isMounted = false;
-      clearInterval(progressTimer);
-      clearInterval(pollTimer);
+      if (progressTimer) clearInterval(progressTimer);
+      if (pollTimer) clearInterval(pollTimer);
       clearTimeout(maxTimer);
     };
-  }, [isOpen, onClose, isWarmedUp]);
+  }, [isVisible, isWarmedUp]);
 
-  if (!isOpen) return null;
+  if (!isVisible) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-4 transition-opacity animate-fadeIn">
@@ -102,7 +116,7 @@ const ServerWarmupModal = ({ isOpen, onClose }) => {
         </h3>
         
         <p className="text-sm text-slate-500 mb-6">
-          Render free tier & Neon PostgreSQL are waking up from sleep. This initial boot takes a few moments.
+          Server & Database lookup active across all routes. Initial boot & reconnection status.
         </p>
 
         {/* Progress Bar Container */}
@@ -133,7 +147,7 @@ const ServerWarmupModal = ({ isOpen, onClose }) => {
         {failed && (
           <button
             onClick={() => window.location.reload()}
-            className="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white font-medium text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white font-medium text-sm rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" /> Reload & Retry
           </button>
