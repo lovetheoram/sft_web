@@ -76,6 +76,11 @@ export const financeService = {
     const { data } = await apiClient.get('/specialcharges/');
     return data;
   },
+  /** POST /api/clear-cache/ — purge system cache (admin only) */
+  clearCache: async () => {
+    const { data } = await apiClient.post('/clear-cache/');
+    return data;
+  },
 };
 
 export default financeService;
