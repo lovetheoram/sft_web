@@ -28,7 +28,6 @@ const App = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [isWarmupOpen, setIsWarmupOpen] = useState(true);
 
   const userMenuRef = useRef(null);
 
@@ -440,8 +439,8 @@ const App = () => {
       {/* ─── Global Toast Notifications ──────────────────────────── */}
       <ToastContainer toasts={toasts} onClose={dismissToast} />
 
-      {/* ─── Server & DB Warmup Progress Modal ────────────────────── */}
-      <ServerWarmupModal isOpen={isWarmupOpen} onClose={() => setIsWarmupOpen(false)} />
+      {/* ─── Global Continuous Server & DB Warmup Health Lookup ─── */}
+      <ServerWarmupModal />
     </div>
   );
 };
