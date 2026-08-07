@@ -1,107 +1,174 @@
 import React, { useState, useEffect, useRef } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../../api";
+import apiClient from "../../services/api";
+import DataTable from "../common/DataTable";
+import LoadingSpinner from "../common/LoadingSpinner";
+import useToast from "../../hooks/useToast";
 
-const CategoryManager = ({ authHeader}) => {
+const CategoryManager = () => {
+  const { toast } = useToast();
   const [categories, setCategories] = useState([]);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [buildingId, setBuildingId] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [fetched, setFetched] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const categoryInputRef = useRef(null);
-  const [message, setMessage] = useState("");
-  const [buildingId ,setBuildingId]=useState(0)
-  const fetchCategories = async () => {
+
+  const fetchBuildingAndCategories = async () => {
+    setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/categories/`, authHeader);
-      setCategories(res.data);
-    } catch (_err) {
-      setMessage("❌ Error fetching categories.");
-    }
-  };
-  
-  const fetchBuilding = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/building/my_building`, authHeader);
-     
-      setBuildingId(res.data.id);
+      const [catRes, bldRes] = await Promise.all([
+        apiClient.get("/categories/"),
+        apiClient.get("/building/my_building/").catch(() => ({ data: null })),
+      ]);
+      setCategories(Array.isArray(catRes.data) ? catRes.data : []);
+      if (bldRes?.data?.id) {
+        setBuildingId(bldRes.data.id);
+      }
+      setFetched(true);
     } catch (err) {
-      console.error("Error fetching buildings", err);
+      console.error("Error fetching categories", err);
+      toast.error("Failed to load categories.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    fetchCategories();
-    fetchBuilding();
-  }, []);
+  // Lazy load — no auto-fetch on mount. User clicks "Load Categories"
 
-  const addCategory = async () => {
-    if (!newCategoryName.trim()) return;
+  const addCategory = async (e) => {
+    e?.preventDefault();
+    if (!newCategoryName.trim()) {
+      toast.warning("Category name is required.");
+      return;
+    }
+    setSubmitting(true);
     try {
-      const res = await axios.post(
-        `${API_BASE_URL}/api/categories/`,
-        { name: newCategoryName, building_id: buildingId },
-        authHeader
-      );
-      setCategories([...categories, res.data]);
+      const payload = { name: newCategoryName.trim() };
+      if (buildingId) payload.building_id = buildingId;
+
+      const res = await apiClient.post("/categories/", payload);
+      setCategories((prev) => [...prev, res.data]);
       setNewCategoryName("");
-      categoryInputRef.current.focus();
-      setMessage("✅ Category added.");
-    } catch {
-      setMessage("❌ Could not add category.");
+      toast.success("Category added!");
+      categoryInputRef.current?.focus();
+    } catch (err) {
+      console.error("Could not add category", err);
+      toast.error("Failed to add category.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const deleteCategory = async (id) => {
     if (!window.confirm("Are you sure you want to delete this category?")) return;
     try {
-      await axios.delete(`${API_BASE_URL}/api/categories/${id}/`, authHeader);
-      setCategories(categories.filter((c) => c.id !== id));
-      setMessage("🗑️ Category deleted.");
-    } catch {
-      setMessage("❌ Could not delete category.");
+      await apiClient.delete(`/categories/${id}/`);
+      setCategories((prev) => prev.filter((c) => c.id !== id));
+      toast.success("Category deleted.");
+    } catch (err) {
+      console.error("Could not delete category", err);
+      toast.error("Failed to delete category.");
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold">📁 Categories</h2>
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={newCategoryName}
-          ref={categoryInputRef}
-          onChange={(e) => setNewCategoryName(e.target.value)}
-          placeholder="New category name"
-          className="border px-3 py-1 rounded w-full"
-        />
-        <button onClick={addCategory} className="bg-green-600 text-white px-4 py-1 rounded hover:bg-green-700">
-          Add
+  const columns = [
+    { key: "id", label: "ID", render: (v) => <span className="font-mono font-bold text-xs">#{v}</span> },
+    { key: "name", label: "Category Name", render: (v) => <span className="font-bold text-slate-900 text-xs">📁 {v}</span> },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "right",
+      sortable: false,
+      render: (_, row) => (
+        <button
+          onClick={() => deleteCategory(row.id)}
+          className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold text-xs px-2.5 py-1 rounded-lg transition"
+        >
+          🗑️ Delete
         </button>
+      ),
+    },
+  ];
+
+  const inputCls = "w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-200 transition";
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-5">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            📁 Financial Expense Categories
+            {fetched && <span className="text-xs text-slate-400 font-normal">{categories.length} categories</span>}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Create and maintain custom outflow categories for expense tracking
+          </p>
+        </div>
+        {!fetched ? (
+          <button
+            onClick={fetchBuildingAndCategories}
+            className="bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs px-4 py-2 rounded-lg shadow-sm transition"
+          >
+            📥 Load Categories
+          </button>
+        ) : (
+          <button
+            onClick={fetchBuildingAndCategories}
+            className="text-xs font-semibold text-slate-600 hover:text-sky-700 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg transition"
+          >
+            🔄 Refresh
+          </button>
+        )}
       </div>
-      <table className="w-full text-sm border">
-        <thead className="bg-gray-100">
-          <tr>
-            <th className="border px-2 py-1">ID</th>
-            <th className="border px-2 py-1">Name</th>
-            <th className="border px-2 py-1 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {categories.map((cat) => (
-            <tr key={cat.id}>
-              <td className="border px-2 py-1">{cat.id}</td>
-              <td className="border px-2 py-1">{cat.name}</td>
-              <td className="border px-2 py-1 text-right">
-                <button
-                  onClick={() => deleteCategory(cat.id)}
-                  className="bg-red-500 text-white px-2 py-0.5 rounded text-xs hover:bg-red-600"
-                >
-                  Delete
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {message && <p className="text-blue-600">{message}</p>}
+
+      <form onSubmit={addCategory} className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+        <h3 className="text-xs font-bold text-slate-800">Add New Category</h3>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={newCategoryName}
+            ref={categoryInputRef}
+            onChange={(e) => setNewCategoryName(e.target.value)}
+            placeholder="New Category Name (e.g. Maintenance, Security, Generator Fuel)"
+            className={inputCls}
+          />
+          <button
+            type="submit"
+            disabled={submitting || !newCategoryName.trim()}
+            className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs px-4 py-2 rounded-lg transition shadow-sm shrink-0"
+          >
+            {submitting ? "Adding..." : "➕ Add Category"}
+          </button>
+        </div>
+      </form>
+
+      {loading ? (
+        <div className="py-8 flex justify-center">
+          <LoadingSpinner size="md" label="Loading categories..." />
+        </div>
+      ) : !fetched ? (
+        <div className="py-12 text-center space-y-2">
+          <div className="text-3xl">📁</div>
+          <p className="text-slate-500 text-sm font-semibold">Categories not loaded yet</p>
+          <p className="text-slate-400 text-xs">Click "Load Categories" to fetch expense categories</p>
+          <button
+            onClick={fetchBuildingAndCategories}
+            className="mt-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs px-4 py-2 rounded-lg shadow-sm transition"
+          >
+            📥 Load Categories
+          </button>
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={categories}
+          searchKeys={["id", "name"]}
+          emptyIcon="📁"
+          emptyMessage="No categories defined yet."
+          compact
+        />
+      )}
     </div>
   );
 };

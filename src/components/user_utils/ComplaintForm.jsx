@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import apiClient from "../../services/api";
 import societyService from "../../services/societyService";
+import useDataFetcher from "../../hooks/useDataFetcher";
 import useToast from "../../hooks/useToast";
 import LoadingSpinner from "../common/LoadingSpinner";
 
@@ -13,19 +14,29 @@ const ComplaintForm = () => {
   const [selectedRecipient, setSelectedRecipient] = useState("");
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
-  const [myComplaints, setMyComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  // Lazy-loaded "My Complaints" list using centralized hook
+  const fetchMyComplaints = (params) => societyService.getComplaints(params);
+  const {
+    data: myComplaints,
+    loading: complaintsLoading,
+    hasMore: complaintsHasMore,
+    total: complaintsTotal,
+    fetched: complaintsFetched,
+    fetchData: loadMyComplaints,
+    loadMore: loadMoreComplaints,
+  } = useDataFetcher(fetchMyComplaints, { limit: 10, autoFetch: false });
 
   useEffect(() => { fetchRecipientsAndComplaints(); }, []);
 
   const fetchRecipientsAndComplaints = async () => {
     setLoading(true);
     try {
-      const [buildingAdminRes, superAdminsRes, complaintsList] = await Promise.all([
+      const [buildingAdminRes, superAdminsRes] = await Promise.all([
         apiClient.get("/buildingadmin/").catch(() => ({ data: null })),
         apiClient.get("/superadmin/").catch(() => ({ data: null })),
-        societyService.getComplaints().catch(() => []),
       ]);
 
       const buildingAdmins = buildingAdminRes?.data
@@ -40,7 +51,6 @@ const ComplaintForm = () => {
         if (r && r.id) recipientMap.set(r.id, r);
       });
       setRecipients(Array.from(recipientMap.values()));
-      if (Array.isArray(complaintsList)) setMyComplaints(complaintsList);
     } catch (err) {
       console.error("Error loading recipients", err);
       toast.error("Failed to load complaint recipients.");
@@ -66,8 +76,8 @@ const ComplaintForm = () => {
       setSubject("");
       setDescription("");
       setSelectedRecipient("");
-      const updated = await societyService.getComplaints();
-      if (Array.isArray(updated)) setMyComplaints(updated);
+      // Refresh my complaints list using the hook
+      loadMyComplaints();
     } catch (err) {
       console.error("Complaint error", err);
       const msg = err?.response?.data?.detail || err?.response?.data?.recipient?.[0] || "Failed to submit complaint.";
@@ -167,16 +177,41 @@ const ComplaintForm = () => {
         )}
       </div>
 
-      {/* Complaint History */}
+      {/* My Complaints — Lazy Loaded */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 className="text-sm font-bold text-slate-900">📋 My Complaints</h3>
-          <span className="text-xs text-slate-400">{myComplaints.length} filed</span>
+          <h3 className="text-sm font-bold text-slate-900">
+            📋 My Complaints
+            {complaintsFetched && (
+              <span className="ml-2 text-xs text-slate-400 font-normal">{myComplaints.length}/{complaintsTotal}</span>
+            )}
+          </h3>
+          {!complaintsFetched ? (
+            <button onClick={() => loadMyComplaints()}
+              className="text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg hover:bg-sky-100 transition">
+              📥 Load History
+            </button>
+          ) : (
+            <button onClick={() => loadMyComplaints()}
+              className="text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition">
+              🔄 Refresh
+            </button>
+          )}
         </div>
 
-        {myComplaints.length === 0 ? (
+        {complaintsLoading && (
+          <div className="py-4 flex justify-center"><LoadingSpinner size="sm" label="Loading..." /></div>
+        )}
+
+        {!complaintsFetched && !complaintsLoading && (
+          <p className="text-slate-400 text-xs text-center py-4">Click "Load History" to view your complaint history</p>
+        )}
+
+        {complaintsFetched && !complaintsLoading && myComplaints.length === 0 && (
           <p className="text-slate-400 text-xs text-center py-4">No complaints filed yet.</p>
-        ) : (
+        )}
+
+        {complaintsFetched && myComplaints.length > 0 && (
           <div className="space-y-3">
             {myComplaints.map((c) => (
               <div key={c.id} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2">
@@ -193,6 +228,13 @@ const ComplaintForm = () => {
                 </div>
               </div>
             ))}
+
+            {complaintsHasMore && (
+              <button onClick={loadMoreComplaints} disabled={complaintsLoading}
+                className="w-full py-2.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 transition disabled:opacity-50">
+                {complaintsLoading ? "Loading..." : `⬇ Load More (${complaintsTotal - myComplaints.length} remaining)`}
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import financeService from "../services/financeService";
-import societyService from "../services/societyService";
 import buildingService from "../services/buildingService";
 import useToast from "../hooks/useToast";
+import { ToastContainer } from "./common/Toast";
 import LoadingSpinner from "./common/LoadingSpinner";
+
+const LIMIT = 10;
 
 const IncomePage = () => {
   const { isBuildingAdmin } = useAuth();
-  const { toast } = useToast();
+  const { toasts, dismissToast, toast } = useToast();
 
   const [activeSection, setActiveSection] = useState("form"); // "form" | "history"
   const [amount, setAmount] = useState("");
@@ -17,12 +19,26 @@ const IncomePage = () => {
   const [paymentProof, setPaymentProof] = useState(null);
   const [specialChargeId, setSpecialChargeId] = useState("");
   const [specialCharges, setSpecialCharges] = useState([]);
+  
+  // Ledger History state with pagination & filters
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  // Pagination & Filter States
+  const [offset, setOffset] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     fetchSpecialCharges();
@@ -41,30 +57,85 @@ const IncomePage = () => {
     }
   };
 
-  const fetchHistoryData = async () => {
-    setLoadingHistory(true);
+  const fetchHistoryData = async (resetOffset = 0, isAppend = false) => {
+    if (isAppend) {
+      setLoadingMore(true);
+    } else {
+      setLoadingHistory(true);
+    }
     setError("");
+
     try {
-      const notifsRes = await societyService.getNotifications().catch(() => []);
-      const rawList = Array.isArray(notifsRes) ? notifsRes : (notifsRes?.results || []);
-      const incomeTxns = rawList
-        .filter((n) => n.income !== null)
-        .map((n) => ({ ...n.income, seen: n.seen, noticeMessage: n.message }));
-      setTransactions(incomeTxns);
+      const params = {
+        limit: LIMIT,
+        offset: resetOffset,
+      };
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+      if (minAmount) params.min_amount = minAmount;
+      if (maxAmount) params.max_amount = maxAmount;
+      if (statusFilter !== "all") params.status = statusFilter;
+
+      const res = await financeService.getIncomes(params);
+      let items = [];
+      let total = 0;
+      let more = false;
+
+      if (Array.isArray(res)) {
+        items = res;
+        total = res.length;
+        more = false;
+      } else {
+        items = res.results || [];
+        total = res.count || 0;
+        more = res.has_more ?? (resetOffset + items.length < total);
+      }
+
+      if (isAppend) {
+        setTransactions((prev) => [...prev, ...items]);
+      } else {
+        setTransactions(items);
+      }
+
+      setOffset(resetOffset);
+      setTotalCount(total);
+      setHasMore(more);
       setHistoryLoaded(true);
     } catch (err) {
       console.error("Error fetching income history", err);
-      setError("Failed to load history.");
+      setError("Failed to load payment history.");
     } finally {
       setLoadingHistory(false);
+      setLoadingMore(false);
     }
   };
 
   const handleSectionChange = (section) => {
     setActiveSection(section);
     if (section === "history" && !historyLoaded) {
-      fetchHistoryData();
+      fetchHistoryData(0, false);
     }
+  };
+
+  const handleApplyFilters = (e) => {
+    e?.preventDefault();
+    fetchHistoryData(0, false);
+  };
+
+  const handleResetFilters = () => {
+    setStartDate("");
+    setEndDate("");
+    setMinAmount("");
+    setMaxAmount("");
+    setStatusFilter("all");
+    setTimeout(() => {
+      fetchHistoryData(0, false);
+    }, 0);
+  };
+
+  const handleLoadMore = () => {
+    const nextOffset = offset + LIMIT;
+    fetchHistoryData(nextOffset, true);
   };
 
   const handleSpecialChargeChange = (e) => {
@@ -93,18 +164,18 @@ const IncomePage = () => {
 
     try {
       await financeService.createIncome(formData);
-      toast.success(isBuildingAdmin ? "Payment logged & verified!" : "Payment submitted for review.");
-      setAmount(""); setDescription(""); setPaymentProof(null); setSpecialChargeId("");
+      toast.success(isBuildingAdmin ? "Payment logged & verified!" : "Payment submitted for review!");
+      setAmount(""); 
+      setDescription(""); 
+      setPaymentProof(null); 
+      setSpecialChargeId("");
       setPaymentDate(new Date().toISOString().split("T")[0]);
-      
-      // Auto refresh history and show history section
-      await fetchHistoryData();
-      setActiveSection("history");
+      setHistoryLoaded(false); // Force reload when user explicitly visits history tab
+      setSubmitting(false);
     } catch (err) {
       console.error("Payment error", err);
       const msg = err?.response?.data?.detail || err?.response?.data?.amount?.[0] || "Submission failed.";
       toast.error(msg);
-    } finally {
       setSubmitting(false);
     }
   };
@@ -130,17 +201,15 @@ const IncomePage = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
             <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              💳 {isBuildingAdmin ? "Income & Payment Management" : "My Payments"}
+              💳 My Payments & Inflows
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              {isBuildingAdmin
-                ? "Log income, verify payment proofs, and manage member contributions"
-                : "Submit maintenance dues and track your payment verification status"}
+              Submit maintenance payments and view your personal payment history
             </p>
           </div>
           {activeSection === "history" && (
             <button
-              onClick={fetchHistoryData}
+              onClick={() => fetchHistoryData(0, false)}
               disabled={loadingHistory}
               className="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5"
             >
@@ -170,7 +239,7 @@ const IncomePage = () => {
                 : "bg-slate-50 text-slate-600 hover:bg-sky-50 hover:text-sky-700 border border-slate-200"
             }`}
           >
-            📋 View Payment History {historyLoaded && `(${transactions.length})`}
+            📋 View Personal Payment Ledger {historyLoaded && `(${totalCount})`}
           </button>
         </div>
       </div>
@@ -268,12 +337,92 @@ const IncomePage = () => {
         </div>
       )}
 
-      {/* SECTION 2: Transaction History (On Demand) */}
+      {/* SECTION 2: Personal Transaction History (Paginated Lazy Load) */}
       {activeSection === "history" && (
         <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 className="text-sm font-bold text-slate-900">📋 Payment History Log</h2>
-            <span className="text-xs text-slate-400">{transactions.length} records</span>
+          
+          {/* Header & Filter Controls */}
+          <div className="space-y-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">📋 Personal Payment History</h2>
+                <p className="text-xs text-slate-500">Showing your personal payment submissions</p>
+              </div>
+              <span className="text-xs font-mono font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md">
+                Showing {transactions.length} of {totalCount}
+              </span>
+            </div>
+
+            {/* Filter Inputs Bar */}
+            <form onSubmit={handleApplyFilters} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Start Date</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">End Date</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Min Amount (₹)</label>
+                <input
+                  type="number"
+                  placeholder="Min"
+                  value={minAmount}
+                  onChange={(e) => setMinAmount(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Max Amount (₹)</label>
+                <input
+                  type="number"
+                  placeholder="Max"
+                  value={maxAmount}
+                  onChange={(e) => setMaxAmount(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Status</label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="verified">Verified</option>
+                  <option value="fraud">Rejected</option>
+                </select>
+              </div>
+
+              <div className="col-span-1 sm:col-span-2 lg:col-span-5 flex flex-wrap justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="px-3 py-1 text-xs font-medium text-slate-500 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+                >
+                  Reset Filters
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg transition shadow-sm"
+                >
+                  Apply Filters
+                </button>
+              </div>
+            </form>
           </div>
 
           {loadingHistory ? (
@@ -285,46 +434,64 @@ const IncomePage = () => {
           ) : transactions.length === 0 ? (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-8 text-center space-y-2">
               <div className="text-3xl">🧾</div>
-              <p className="text-slate-500 text-sm">No payment records found.</p>
+              <p className="text-slate-500 text-sm">No payment records match your query.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-sky-50 text-slate-700 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3">Amount</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Remarks</th>
-                    <th className="px-4 py-3 text-right">Proof</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {transactions.map((t, idx) => (
-                    <tr key={t.id || idx} className={`transition ${idx % 2 === 0 ? "bg-white" : "bg-slate-50/60"} hover:bg-sky-50/50`}>
-                      <td className="px-4 py-3 font-mono font-semibold text-slate-800 text-xs">#{t.id}</td>
-                      <td className="px-4 py-3 font-bold font-mono text-emerald-700">₹{Number(t.amount || 0).toLocaleString()}</td>
-                      <td className="px-4 py-3 font-mono text-slate-500 text-xs">{t.date}</td>
-                      <td className="px-4 py-3">{getStatusBadge(t.status)}</td>
-                      <td className="px-4 py-3 text-slate-500 text-xs max-w-[200px] truncate">{t.description || "—"}</td>
-                      <td className="px-4 py-3 text-right">
-                        {t.payment_proof ? (
-                          <a href={t.payment_proof} target="_blank" rel="noopener noreferrer" className="text-sky-600 hover:text-sky-800 font-semibold text-xs underline">
-                            View
-                          </a>
-                        ) : (
-                          <span className="text-slate-300 text-xs">—</span>
-                        )}
-                      </td>
+            <div className="space-y-4">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-sky-50 text-slate-700 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3">ID</th>
+                      <th className="px-4 py-3">Amount</th>
+                      <th className="px-4 py-3">Date</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Remarks</th>
+                      <th className="px-4 py-3 text-right">Proof</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {transactions.map((t, idx) => (
+                      <tr key={t.id || idx} className={`transition ${idx % 2 === 0 ? "bg-white" : "bg-slate-50/60"} hover:bg-sky-50/50`}>
+                        <td className="px-4 py-3 font-mono font-semibold text-slate-800 text-xs">#{t.id}</td>
+                        <td className="px-4 py-3 font-bold font-mono text-emerald-700">₹{Number(t.amount || 0).toLocaleString()}</td>
+                        <td className="px-4 py-3 font-mono text-slate-500 text-xs">{t.date}</td>
+                        <td className="px-4 py-3">{getStatusBadge(t.status)}</td>
+                        <td className="px-4 py-3 text-slate-500 text-xs max-w-[200px] truncate">{t.description || "—"}</td>
+                        <td className="px-4 py-3 text-right">
+                          {t.payment_proof ? (
+                            <a href={t.payment_proof} target="_blank" rel="noopener noreferrer" className="text-sky-600 hover:text-sky-800 font-semibold text-xs underline">
+                              View
+                            </a>
+                          ) : (
+                            <span className="text-slate-300 text-xs">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Load More Lazy Loading Footer */}
+              {hasMore && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    onClick={handleLoadMore}
+                    disabled={loadingMore}
+                    className="bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 font-semibold text-xs border border-slate-300 hover:border-sky-300 px-5 py-2 rounded-xl transition shadow-sm disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {loadingMore ? <LoadingSpinner size="sm" /> : "⬇️ Load More Records (10)"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
+
+      {/* Toast Notification Container */}
+      <ToastContainer toasts={toasts} onClose={dismissToast} />
     </div>
   );
 };

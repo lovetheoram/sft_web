@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from './context/AuthContext';
 import societyService from './services/societyService';
+import financeService from './services/financeService';
 
 // Page Components
 import HomePage from './components/HomePage';
@@ -109,11 +110,10 @@ const App = () => {
   const buildTabs = () => {
     if (!isAuthenticated) return [];
 
-    // Super Admin navigation (Admin Control Center & Admin Analytics)
+    // Super Admin navigation (Unified Admin Dashboard)
     if (isSuperAdmin) {
       return [
-        { id: 'admin-control', label: 'Admin Control Center', icon: '⚙️' },
-        { id: 'admin-analytics', label: 'Admin Analytics', icon: '📈' },
+        { id: 'admin-dashboard', label: 'Admin Dashboard', icon: '⚙️' },
       ];
     }
 
@@ -123,8 +123,7 @@ const App = () => {
         { id: 'dashboard', label: 'Financial Summary', icon: '📊' },
         { id: 'income', label: 'Income & Payments', icon: '💳' },
         { id: 'expenses', label: 'Record Expenses', icon: '🧾' },
-        { id: 'admin-control', label: 'Admin Control', icon: '⚙️' },
-        { id: 'admin-analytics', label: 'Admin Analytics', icon: '📈' },
+        { id: 'admin-dashboard', label: 'Admin Dashboard', icon: '⚙️' },
       ];
     }
 
@@ -153,14 +152,14 @@ const App = () => {
         return <ExpensePage />;
       case 'community':
         return <CommunityHubPage initialSubTab={communitySubTab} />;
+      case 'admin-dashboard':
       case 'admin-control':
-        return <AdminPanel />;
       case 'admin-analytics':
         return <AdminDashboard />;
       case 'profile':
         return <ProfilePage />;
       default:
-        return isSuperAdmin ? <AdminPanel /> : <FinancialSummary />;
+        return isSuperAdmin ? <AdminDashboard /> : <FinancialSummary />;
     }
   };
 

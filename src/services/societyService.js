@@ -2,21 +2,32 @@
  * =============================================================================
  * 🏘️ SOCIETY SERVICE — Announcements, Complaints, Documents, Notifications
  * =============================================================================
+ * All methods use the shared apiClient (auto-injects token + handles 401 refresh).
+ * List methods accept a params object: { limit, offset, ...filters }
+ * =============================================================================
  */
 
 import apiClient from './api';
 
 export const societyService = {
   // ── Announcements ───────────────────────────────────────────────────────────
-  /** GET /api/announcements/ — list all announcements for user's building */
-  getAnnouncements: async () => {
-    const { data } = await apiClient.get('/announcements/');
+  /** GET /api/announcements/ — paginated list for user's building
+   *  @param {{ limit?: number, offset?: number }} params
+   */
+  getAnnouncements: async (params = {}) => {
+    const { data } = await apiClient.get('/announcements/', { params });
     return data;
   },
 
-  /** POST /api/announcements/ — create a new announcement (admin only) */
+  /** POST /api/announcements/ — create announcement (admin only) */
   createAnnouncement: async (announcementData) => {
     const { data } = await apiClient.post('/announcements/', announcementData);
+    return data;
+  },
+
+  /** PUT /api/announcements/{id}/ — update an announcement (admin only) */
+  updateAnnouncement: async (id, announcementData) => {
+    const { data } = await apiClient.put(`/announcements/${id}/`, announcementData);
     return data;
   },
 
@@ -26,9 +37,11 @@ export const societyService = {
   },
 
   // ── Complaints ──────────────────────────────────────────────────────────────
-  /** GET /api/complaints/ — list complaints (role-scoped by backend) */
-  getComplaints: async () => {
-    const { data } = await apiClient.get('/complaints/');
+  /** GET /api/complaints/ — paginated list (role-scoped by backend)
+   *  @param {{ limit?: number, offset?: number, status?: string }} params
+   */
+  getComplaints: async (params = {}) => {
+    const { data } = await apiClient.get('/complaints/', { params });
     return data;
   },
 
@@ -56,9 +69,11 @@ export const societyService = {
   },
 
   // ── Documents ───────────────────────────────────────────────────────────────
-  /** GET /api/documents/ — list society documents */
-  getDocuments: async () => {
-    const { data } = await apiClient.get('/documents/');
+  /** GET /api/documents/ — paginated list of society documents
+   *  @param {{ limit?: number, offset?: number }} params
+   */
+  getDocuments: async (params = {}) => {
+    const { data } = await apiClient.get('/documents/', { params });
     return data;
   },
 
@@ -77,8 +92,8 @@ export const societyService = {
 
   // ── Notifications ───────────────────────────────────────────────────────────
   /**
-   * GET /api/notifications/ — list notifications with optional filters.
-   * @param {{seen?: boolean, ordering?: string}} params
+   * GET /api/notifications/ — paginated notifications with optional filters.
+   * @param {{ limit?: number, offset?: number, seen?: boolean, income__status?: string }} params
    */
   getNotifications: async (params = {}) => {
     const { data } = await apiClient.get('/notifications/', { params });
@@ -105,3 +120,4 @@ export const societyService = {
 };
 
 export default societyService;
+

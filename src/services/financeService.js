@@ -19,9 +19,9 @@ export const financeService = {
   },
 
   // ── Income Operations ───────────────────────────────────────────────────────
-  /** GET /api/income/ — list incomes (role-filtered by backend) */
-  getIncomes: async () => {
-    const { data } = await apiClient.get('/income/');
+  /** GET /api/income/ — list incomes (supports query params: scope, limit, offset, start_date, end_date, min_amount, max_amount) */
+  getIncomes: async (params) => {
+    const { data } = await apiClient.get('/income/', { params });
     return data;
   },
 
@@ -49,9 +49,9 @@ export const financeService = {
   },
 
   // ── Expense Operations ──────────────────────────────────────────────────────
-  /** GET /api/expense/ — list expenses (admin-scoped by backend) */
-  getExpenses: async () => {
-    const { data } = await apiClient.get('/expense/');
+  /** GET /api/expense/ — list expenses (supports query params: limit, offset, category_id, start_date, end_date, min_amount, max_amount) */
+  getExpenses: async (params) => {
+    const { data } = await apiClient.get('/expense/', { params });
     return data;
   },
 

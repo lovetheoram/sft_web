@@ -1,51 +1,49 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../../api";
+import React, { useState } from "react";
+import societyService from "../../services/societyService";
+import useDataFetcher from "../../hooks/useDataFetcher";
+import useToast from "../../hooks/useToast";
+import LoadingSpinner from "../common/LoadingSpinner";
 
-const AnnouncementPage = ({ authHeader }) => {
-  const [announcements, setAnnouncements] = useState([]);
+const fetchAnnouncements = (params) => societyService.getAnnouncements(params);
+
+const AnnouncementPage = () => {
+  const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editId, setEditId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
   const [editMessage, setEditMessage] = useState("");
+  const [editSubmitting, setEditSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchAnnouncements();
-  }, []);
-
-  const fetchAnnouncements = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/announcements/`, authHeader);
-      setAnnouncements(res.data);
-    } catch (_err) {
-      setFeedback("❌ Failed to load announcements.");
-    }
-  };
+  const { data: announcements, loading, error, hasMore, total, fetched, fetchData, loadMore } =
+    useDataFetcher(fetchAnnouncements, { limit: 10, autoFetch: true }); // admins: auto-load
 
   const handleCreate = async () => {
     if (!title.trim() || !message.trim()) return;
+    setSubmitting(true);
     try {
-      await axios.post(`${API_BASE_URL}/api/announcements/`, { title, message }, authHeader);
+      await societyService.createAnnouncement({ title: title.trim(), message: message.trim() });
+      toast.success("Announcement posted.");
       setTitle("");
       setMessage("");
-      fetchAnnouncements();
-      setFeedback("✅ Announcement posted.");
+      fetchData();
     } catch {
-      setFeedback("❌ You may not have permission to post.");
+      toast.error("Failed to post. Check your permissions.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this announcement?")) return;
     try {
-      await axios.delete(`${API_BASE_URL}/api/announcements/${id}/`, authHeader);
-      fetchAnnouncements();
-      setFeedback("🗑️ Deleted.");
+      await societyService.deleteAnnouncement(id);
+      toast.success("Announcement deleted.");
+      fetchData();
     } catch {
-      setFeedback("❌ Delete failed.");
+      toast.error("Delete failed.");
     }
   };
 
@@ -57,119 +55,153 @@ const AnnouncementPage = ({ authHeader }) => {
   };
 
   const handleEditSave = async () => {
+    setEditSubmitting(true);
     try {
-      await axios.put(
-        `${API_BASE_URL}/api/announcements/${editId}/`,
-        { title: editTitle, message: editMessage },
-        authHeader
-      );
+      await societyService.updateAnnouncement(editId, {
+        title: editTitle.trim(),
+        message: editMessage.trim(),
+      });
+      toast.success("Announcement updated.");
       setEditMode(false);
-      fetchAnnouncements();
-      setFeedback("✏️ Edited successfully.");
+      fetchData();
     } catch {
-      setFeedback("❌ Edit failed.");
+      toast.error("Update failed.");
+    } finally {
+      setEditSubmitting(false);
     }
   };
 
-  return (
-    <div className="max-w-3xl mx-auto p-4">
-      <h2 className="text-2xl font-bold mb-4">📢 Announcements</h2>
+  const inputCls = "w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100 transition";
 
-      {/* Create Section - allowed roles handled by backend */}
-      <div className="mb-6 bg-gray-100 p-4 rounded">
-        <h3 className="font-semibold mb-2">Create Announcement</h3>
+  return (
+    <div className="space-y-5 max-w-4xl mx-auto">
+
+      {/* Create Section */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+        <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+          📢 Post New Announcement
+        </h2>
         <input
           type="text"
           placeholder="Title"
-          className="border px-3 py-2 mb-2 w-full rounded"
+          className={inputCls}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
         <textarea
           placeholder="Message"
-          className="border px-3 py-2 mb-2 w-full rounded"
+          className={inputCls}
           rows={3}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
         />
         <button
           onClick={handleCreate}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+          disabled={submitting || !title.trim() || !message.trim()}
+          className="bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-semibold text-sm px-5 py-2.5 rounded-lg shadow-sm transition"
         >
-          Post
+          {submitting ? "Posting..." : "📤 Post Announcement"}
         </button>
       </div>
 
-      {/* Announcements List */}
-      {announcements.length === 0 ? (
-        <p className="text-gray-600">No announcements yet.</p>
-      ) : (
-        <ul className="space-y-4">
+      {/* Header */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">
+            Published Announcements
+            {fetched && <span className="ml-2 text-xs text-slate-400 font-normal">{announcements.length}/{total}</span>}
+          </h3>
+        </div>
+        <button
+          onClick={() => fetchData()}
+          className="text-xs font-semibold text-slate-600 hover:text-sky-700 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg transition"
+        >
+          🔄 Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-3 rounded-xl">❌ {error}</div>
+      )}
+
+      {loading && <div className="py-10 flex justify-center"><LoadingSpinner size="lg" label="Loading announcements..." /></div>}
+
+      {fetched && !loading && announcements.length === 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
+          <div className="text-3xl mb-2">📭</div>
+          <p className="text-slate-500 text-sm">No announcements yet.</p>
+        </div>
+      )}
+
+      {fetched && !loading && announcements.length > 0 && (
+        <div className="space-y-3">
           {announcements.map((a) => (
-            <li key={a.id} className="border p-4 rounded bg-white shadow">
-              <div className="flex justify-between items-center">
-                <h4 className="font-semibold text-lg">{a.title}</h4>
-                <span className="text-xs text-gray-500">
+            <div key={a.id} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                <h4 className="text-sm font-bold text-slate-900">{a.title}</h4>
+                <span className="text-[10px] text-slate-400 font-mono">
                   {new Date(a.created_at).toLocaleString()}
                 </span>
               </div>
-              <p className="text-gray-700 mt-2">{a.message}</p>
-              {/* Actions visible for users with backend permissions */}
-              <div className="flex gap-2 mt-2 justify-end">
-                <button
-                  onClick={() => openEdit(a)}
-                  className="text-sm bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600"
-                >
-                  Edit
+              <p className="text-sm text-slate-600 whitespace-pre-wrap">{a.message}</p>
+              {a.building === null && (
+                <span className="mt-2 inline-block text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">🌐 Global</span>
+              )}
+              <div className="flex gap-2 mt-3 justify-end">
+                <button onClick={() => openEdit(a)}
+                  className="text-xs bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg transition font-semibold">
+                  ✏️ Edit
                 </button>
-                <button
-                  onClick={() => handleDelete(a.id)}
-                  className="text-sm bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
-                >
-                  Delete
+                <button onClick={() => handleDelete(a.id)}
+                  className="text-xs bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg transition font-semibold">
+                  🗑️ Delete
                 </button>
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
+
+          {hasMore && (
+            <button onClick={loadMore} disabled={loading}
+              className="w-full py-3 text-sm font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition disabled:opacity-50">
+              {loading ? "Loading..." : `⬇ Load More (${total - announcements.length} remaining)`}
+            </button>
+          )}
+          {!hasMore && announcements.length > 0 && (
+            <p className="text-center text-xs text-slate-400 py-2">All {total} announcements loaded</p>
+          )}
+        </div>
       )}
 
       {/* Edit Modal */}
       {editMode && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center z-50">
-          <div className="bg-white p-6 rounded shadow-md max-w-md w-full">
-            <h3 className="text-lg font-bold mb-4">Edit Announcement</h3>
+        <div className="fixed inset-0 bg-black/40 flex justify-center items-center z-50 p-4">
+          <div className="bg-white p-6 rounded-xl shadow-xl max-w-md w-full space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Edit Announcement</h3>
             <input
               type="text"
-              className="border w-full px-3 py-2 mb-3 rounded"
+              className={inputCls}
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
             />
             <textarea
-              className="border w-full px-3 py-2 mb-3 rounded"
+              className={inputCls}
               rows={4}
               value={editMessage}
               onChange={(e) => setEditMessage(e.target.value)}
             />
             <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setEditMode(false)}
-                className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
-              >
+              <button onClick={() => setEditMode(false)}
+                className="text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-lg transition">
                 Cancel
               </button>
-              <button
-                onClick={handleEditSave}
-                className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-              >
-                Save
+              <button onClick={handleEditSave} disabled={editSubmitting}
+                className="text-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-lg transition">
+                {editSubmitting ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </div>
         </div>
       )}
-
-      {feedback && <p className="mt-4 text-blue-600">{feedback}</p>}
     </div>
   );
 };
