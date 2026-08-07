@@ -1,20 +1,14 @@
 import React, { useState } from "react";
-import NotificationPage from "./NotificationPage";
-import ComplaintPage from "./ComplaintPage";
-import AnnouncementPage from "./AnnouncementPage";
 import DocumentPage from "./DocumentPage";
 import IncomePage from "../IncomePage";
 import ExpensePage from "../ExpensePage";
 
 const AdminPanel = () => {
-  const [activeTab, setActiveTab] = useState("notifications");
+  const [activeTab, setActiveTab] = useState("documents");
   const token = localStorage.getItem("access_token") || localStorage.getItem("token");
   const authHeader = { headers: { Authorization: `Bearer ${token}` } };
 
   const tabs = [
-    { id: "notifications", label: "Notifications", icon: "🔔" },
-    { id: "complaints", label: "Complaints", icon: "⚠️" },
-    { id: "announcements", label: "Announcements", icon: "📢" },
     { id: "documents", label: "Documents", icon: "📄" },
     { id: "income-override", label: "Income Override", icon: "💳" },
     { id: "expense-override", label: "Expense Override", icon: "🧾" },
@@ -22,12 +16,6 @@ const AdminPanel = () => {
 
   const renderTab = () => {
     switch (activeTab) {
-      case "notifications":
-        return <NotificationPage authHeader={authHeader} />;
-      case "complaints":
-        return <ComplaintPage authHeader={authHeader} />;
-      case "announcements":
-        return <AnnouncementPage authHeader={authHeader} />;
       case "documents":
         return <DocumentPage authHeader={authHeader} />;
       case "income-override":

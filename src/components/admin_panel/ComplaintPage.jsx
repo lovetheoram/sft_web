@@ -1,94 +1,163 @@
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import { API_BASE_URL } from "../../api";
+import React from "react";
+import societyService from "../../services/societyService";
+import useDataFetcher from "../../hooks/useDataFetcher";
+import useToast from "../../hooks/useToast";
+import LoadingSpinner from "../common/LoadingSpinner";
 
-const AdminComplaintPage = ({ authHeader }) => {
-  const [complaints, setComplaints] = useState([]);
-  const [feedback, setFeedback] = useState("");
+const fetchComplaints = (params) => societyService.getComplaints(params);
 
-  useEffect(() => {
-    fetchComplaints();
-  }, []);
+const AdminComplaintPage = () => {
+  const { toast } = useToast();
 
-  const fetchComplaints = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/complaints/`, authHeader);
-      setComplaints(res.data);
-    } catch (_err) {
-      setFeedback("❌ Failed to load complaints.");
-    }
-  };
+  const { data: complaints, loading, error, hasMore, total, fetched, filters, setFilter, fetchData, loadMore } =
+    useDataFetcher(fetchComplaints, {
+      limit: 10,
+      autoFetch: false,
+      initialFilters: { status: "all" },
+    });
 
   const handleStatusChange = async (id, newStatus) => {
     try {
-      await axios.patch(
-        `${API_BASE_URL}/api/complaints/${id}/`,
-        { status: newStatus },
-        authHeader
-      );
-      setFeedback("✅ Status updated.");
-      fetchComplaints();
+      await societyService.updateComplaintStatus(id, newStatus);
+      toast.success("Status updated.");
+      fetchData(); // refresh list
     } catch {
-      setFeedback("❌ Failed to update status.");
+      toast.error("Failed to update status.");
     }
   };
 
+  const statusOptions = [
+    { value: "all",         label: "All Complaints" },
+    { value: "open",        label: "Open" },
+    { value: "in_progress", label: "In Progress" },
+    { value: "resolved",    label: "Resolved" },
+  ];
+
+  const getStatusBadge = (status) => {
+    const styles = {
+      resolved:    "bg-emerald-50 text-emerald-700 border-emerald-200",
+      in_progress: "bg-sky-50 text-sky-700 border-sky-200",
+    };
+    const labels = { resolved: "✓ Resolved", in_progress: "◷ In Progress" };
+    const cls = styles[status] || "bg-amber-50 text-amber-700 border-amber-200";
+    const label = labels[status] || "● Open";
+    return <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${cls}`}>{label}</span>;
+  };
+
   return (
-    <div className="max-w-5xl mx-auto p-4">
-      <h2 className="text-2xl font-bold mb-4">📬 All Complaints</h2>
+    <div className="space-y-5 max-w-4xl mx-auto">
 
-      {feedback && <p className="text-blue-600 mb-2">{feedback}</p>}
-
-      {complaints.length === 0 ? (
-        <p className="text-gray-600">No complaints received.</p>
-      ) : (
-        <ul className="space-y-4">
-          {complaints.map((complaint) => (
-            <li
-              key={complaint.id}
-              className="border p-4 rounded shadow bg-white"
+      {/* Header + Filters */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              ⚠️ Complaint Management
+              {fetched && total > 0 && (
+                <span className="text-xs text-slate-400 font-normal">{complaints.length}/{total}</span>
+              )}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">Review and manage resident complaints</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={filters.status || "all"}
+              onChange={(e) => setFilter("status", e.target.value)}
+              className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-3 py-2 focus:outline-none focus:border-sky-500"
             >
-              <div className="flex justify-between items-center">
-                <h3 className="text-lg font-semibold">{complaint.subject}</h3>
-                <span className="text-sm text-gray-500">
-                  {new Date(complaint.created_at).toLocaleString()}
-                </span>
+              {statusOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+            {!fetched ? (
+              <button onClick={() => fetchData()}
+                className="bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs px-4 py-2 rounded-lg shadow-sm transition">
+                📥 Load Complaints
+              </button>
+            ) : (
+              <button onClick={() => fetchData()}
+                className="text-xs font-semibold text-slate-600 hover:text-sky-700 bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg transition">
+                🔄 Refresh
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 text-sm px-4 py-3 rounded-xl">❌ {error}</div>
+      )}
+
+      {loading && (
+        <div className="py-10 flex justify-center">
+          <LoadingSpinner size="lg" label="Loading complaints..." />
+        </div>
+      )}
+
+      {/* Lazy state */}
+      {!fetched && !loading && (
+        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
+          <div className="text-4xl">📬</div>
+          <p className="text-slate-600 text-sm font-semibold">Complaints not loaded yet</p>
+          <p className="text-slate-400 text-xs">Click "Load Complaints" to fetch resident submissions</p>
+          <button onClick={() => fetchData()}
+            className="mt-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm px-5 py-2.5 rounded-lg shadow-sm transition">
+            📥 Load Complaints
+          </button>
+        </div>
+      )}
+
+      {/* Empty */}
+      {fetched && !loading && complaints.length === 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
+          <div className="text-3xl mb-2">✅</div>
+          <p className="text-slate-500 text-sm">No complaints for this filter.</p>
+        </div>
+      )}
+
+      {/* Complaint Cards */}
+      {fetched && !loading && complaints.length > 0 && (
+        <div className="space-y-3">
+          {complaints.map((c) => (
+            <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">{c.subject}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    from <strong>{c.sender?.username || c.sender_name || "Unknown"}</strong>
+                    {" · "}{new Date(c.created_at).toLocaleString()}
+                  </p>
+                </div>
+                {getStatusBadge(c.status)}
               </div>
 
-              <p className="text-gray-800 mt-2 whitespace-pre-line">
-                {complaint.description}
-              </p>
+              <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{c.description}</p>
 
-              <div className="text-sm text-gray-600 mt-2 space-y-1">
-                <p>
-                  <strong>Sender:</strong>{" "}
-                  {complaint.sender?.username || complaint.sender_name || "N/A"}
-                </p>
-                <p>
-                  <strong>Recipient:</strong>{" "}
-                  {complaint.recipient?.username ||
-                    complaint.recipient_name ||
-                    "N/A"}
-                </p>
-              </div>
-
-              <div className="mt-3">
-                <label className="text-sm font-medium">Status:</label>
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                <label className="text-xs font-semibold text-slate-600">Update Status:</label>
                 <select
-                  className="ml-2 border px-2 py-1 rounded"
-                  value={complaint.status}
-                  onChange={(e) =>
-                    handleStatusChange(complaint.id, e.target.value)
-                  }
+                  className="bg-white border border-slate-300 text-slate-700 text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-sky-500"
+                  value={c.status}
+                  onChange={(e) => handleStatusChange(c.id, e.target.value)}
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
                   <option value="resolved">Resolved</option>
                 </select>
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
+
+          {hasMore && (
+            <button onClick={loadMore} disabled={loading}
+              className="w-full py-3 text-sm font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition disabled:opacity-50">
+              {loading ? "Loading..." : `⬇ Load More (${total - complaints.length} remaining)`}
+            </button>
+          )}
+          {!hasMore && complaints.length > 0 && (
+            <p className="text-center text-xs text-slate-400 py-2">All {total} complaints loaded</p>
+          )}
+        </div>
       )}
     </div>
   );

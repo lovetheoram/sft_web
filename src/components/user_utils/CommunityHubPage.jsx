@@ -1,33 +1,36 @@
 import React, { useState, useEffect } from "react";
+import { useAuth } from "../../context/AuthContext";
 import AnnouncementPageUser from "./AnnouncementPageUser";
+import AnnouncementPage from "../admin_panel/AnnouncementPage";
 import ComplaintForm from "./ComplaintForm";
+import AdminComplaintPage from "../admin_panel/ComplaintPage";
 import NotificationPage from "../admin_panel/NotificationPage";
 
 const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
+  // isAdmin already computed correctly in AuthContext — no triple-check needed
+  const { isAdmin } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
 
   useEffect(() => {
-    if (initialSubTab) {
-      setActiveSubTab(initialSubTab);
-    }
+    if (initialSubTab) setActiveSubTab(initialSubTab);
   }, [initialSubTab]);
 
   const tabs = [
-    { id: "announcements", label: "📢 Announcements & Notices" },
-    { id: "complaints", label: "⚠️ Complaints & Tickets" },
-    { id: "notifications", label: "🔔 Notifications Inbox" },
+    { id: "announcements", label: "📢 Announcements" },
+    { id: "complaints", label: "⚠️ Complaints" },
+    { id: "notifications", label: "🔔 Notifications" },
   ];
 
   const renderSubTab = () => {
     switch (activeSubTab) {
       case "announcements":
-        return <AnnouncementPageUser />;
+        return isAdmin ? <AnnouncementPage /> : <AnnouncementPageUser />;
       case "complaints":
-        return <ComplaintForm />;
+        return isAdmin ? <AdminComplaintPage /> : <ComplaintForm />;
       case "notifications":
         return <NotificationPage />;
       default:
-        return <AnnouncementPageUser />;
+        return isAdmin ? <AnnouncementPage /> : <AnnouncementPageUser />;
     }
   };
 
@@ -44,7 +47,7 @@ const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
           </p>
         </div>
 
-        {/* Tab Pills */}
+        {/* Tab Pills — responsive wrap */}
         <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
           {tabs.map((tab) => {
             const isActive = activeSubTab === tab.id;
@@ -55,7 +58,7 @@ const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
                 className={`
                   px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5
                   ${isActive
-                    ? "bg-sky-600 text-white shadow-sm font-bold"
+                    ? "bg-sky-600 text-white shadow-sm"
                     : "bg-slate-50 text-slate-600 hover:bg-sky-50 hover:text-sky-700 border border-slate-200"
                   }
                 `}

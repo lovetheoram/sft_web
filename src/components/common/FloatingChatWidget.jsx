@@ -4,7 +4,7 @@ import useLogger from "../../hooks/useLogger";
 
 /**
  * FloatingChatWidget — Bottom-right floating AI chat bubble.
- * Collapsed: pulsing 💬 button. Expanded: compact chat panel.
+ * 100% Mobile Responsive (<768px viewports) with iOS zoom-prevention.
  */
 const FloatingChatWidget = () => {
   const logger = useLogger("FloatingChatWidget");
@@ -73,20 +73,28 @@ const FloatingChatWidget = () => {
         <button
           id="floating-chat-trigger"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-sky-600 hover:bg-sky-700 text-white shadow-lg shadow-sky-600/30 flex items-center justify-center text-2xl transition-all duration-200 hover:scale-110 active:scale-95"
+          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-sky-600 hover:bg-sky-700 text-white shadow-xl shadow-sky-600/30 flex items-center justify-center text-xl sm:text-2xl transition-all duration-200 hover:scale-110 active:scale-95"
           title="Ask AI Assistant"
         >
           💬
-          <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-emerald-400 rounded-full border-2 border-white animate-pulse" />
+          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 bg-emerald-400 rounded-full border-2 border-white animate-pulse" />
         </button>
+      )}
+
+      {/* Mobile Backdrop Overlay */}
+      {isOpen && (
+        <div
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-40 sm:hidden"
+        />
       )}
 
       {/* Expanded Chat Panel */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 w-[380px] max-w-[calc(100vw-2rem)] h-[520px] max-h-[calc(100vh-6rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed inset-x-2 bottom-2 top-14 sm:top-auto sm:bottom-6 sm:right-6 sm:left-auto sm:w-[380px] sm:h-[520px] max-h-[calc(100vh-4.5rem)] z-50 bg-white border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
 
           {/* Panel Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-sky-600 text-white">
+          <div className="flex items-center justify-between px-4 py-3 bg-sky-600 text-white shrink-0">
             <div className="flex items-center gap-2.5">
               <span className="text-xl">🤖</span>
               <div>
@@ -97,15 +105,15 @@ const FloatingChatWidget = () => {
             <div className="flex items-center gap-1">
               <button
                 onClick={handleNewChat}
-                className="text-[10px] text-sky-200 hover:text-white px-2 py-1 rounded-md hover:bg-sky-500 transition"
+                className="text-xs text-sky-200 hover:text-white px-2.5 py-1 rounded-md hover:bg-sky-500 transition font-semibold"
                 title="New Chat"
               >
                 + New
               </button>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-1.5 rounded-lg text-sky-200 hover:text-white hover:bg-sky-500 transition"
-                title="Minimize"
+                className="p-1.5 rounded-lg text-sky-200 hover:text-white hover:bg-sky-500 transition text-base leading-none"
+                title="Close"
               >
                 ✕
               </button>
@@ -125,7 +133,7 @@ const FloatingChatWidget = () => {
                     <button
                       key={s}
                       onClick={() => { setQuery(s); inputRef.current?.focus(); }}
-                      className="text-[10px] bg-white hover:bg-sky-50 border border-slate-200 text-slate-600 px-2.5 py-1 rounded-full transition"
+                      className="text-[11px] bg-white hover:bg-sky-50 border border-slate-200 text-slate-600 px-3 py-1.5 rounded-full transition"
                     >
                       {s}
                     </button>
@@ -170,12 +178,12 @@ const FloatingChatWidget = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input Bar */}
-          <form onSubmit={handleSend} className="p-3 border-t border-slate-200 bg-white flex gap-2">
+          {/* Input Bar — text-base sm:text-xs prevents iOS auto-zoom */}
+          <form onSubmit={handleSend} className="p-3 border-t border-slate-200 bg-white flex gap-2 shrink-0">
             <input
               ref={inputRef}
               id="floating-chat-input"
-              className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-200 transition"
+              className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2.5 text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-200 transition"
               placeholder="Ask about finances..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -185,7 +193,7 @@ const FloatingChatWidget = () => {
               id="floating-chat-send"
               type="submit"
               disabled={loading || !query.trim()}
-              className="bg-sky-600 hover:bg-sky-700 disabled:opacity-40 px-3 py-2 rounded-lg text-white text-xs font-bold transition"
+              className="bg-sky-600 hover:bg-sky-700 disabled:opacity-40 px-3.5 py-2.5 rounded-lg text-white text-xs font-bold transition shrink-0"
             >
               {loading ? "⏳" : "Send"}
             </button>

@@ -136,34 +136,7 @@ const FinancialSummary = () => {
   const [selectedBuildingId, setSelectedBuildingId] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [clearingCache, setClearingCache] = useState(false);
-  const [cacheMessage, setCacheMessage] = useState("");
   const [error, setError] = useState("");
-
-  const handleClearCache = async () => {
-    setClearingCache(true);
-    setCacheMessage("");
-    try {
-      await financeService.clearCache();
-      try {
-        await fetchSummary();
-      } catch (fErr) {
-        console.warn("Summary refresh warning after cache clear:", fErr);
-      }
-      setCacheMessage("✅ Cache cleared!");
-      setTimeout(() => setCacheMessage(""), 4000);
-    } catch (err) {
-      console.error("Failed to clear cache:", err);
-      const errMsg =
-        err?.response?.data?.error ||
-        err?.response?.data?.detail ||
-        "Clear failed";
-      setCacheMessage(`❌ ${errMsg}`);
-      setTimeout(() => setCacheMessage(""), 5000);
-    } finally {
-      setClearingCache(false);
-    }
-  };
 
   useEffect(() => {
     if (!isSuperAdmin) return;
@@ -392,23 +365,6 @@ const FinancialSummary = () => {
           >
             📥 Export Excel
           </button>
-
-          {isAdmin && (
-            <button
-              onClick={handleClearCache}
-              disabled={clearingCache}
-              title="Purge backend Redis/LocMem cache and refresh financial report"
-              className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 disabled:opacity-50 text-white font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
-            >
-              {clearingCache ? "⏳ Clearing..." : "🧹 Clear Cache"}
-            </button>
-          )}
-
-          {cacheMessage && (
-            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg animate-fade-in">
-              {cacheMessage}
-            </span>
-          )}
         </div>
       </div>
 
