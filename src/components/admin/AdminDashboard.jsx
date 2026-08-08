@@ -4,26 +4,29 @@ import AdminIncomePanel from "./AdminIncomePanel";
 import AdminExpensePanel from "./AdminExpensePanel";
 import UtilsPage from "./UtilsPage";
 import DocumentPage from "../admin_panel/DocumentPage";
+import AdminComplaintPage from "../admin_panel/ComplaintPage";
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState("users");
 
   const tabs = [
-    { key: "users",     label: "Users",              icon: "👤" },
-    { key: "utility",   label: "Property & Utilities", icon: "🏢" },
-    { key: "income",    label: "Income Audit",        icon: "💳" },
-    { key: "expenses",  label: "Expense Audit",       icon: "🧾" },
-    { key: "documents", label: "Documents",           icon: "📄" },
+    { key: "users",      label: "Users",                icon: "👤" },
+    { key: "utility",    label: "Property & Utilities", icon: "🏢" },
+    { key: "income",     label: "Income Audit",         icon: "💳" },
+    { key: "expenses",   label: "Expense Audit",        icon: "🧾" },
+    { key: "complaints", label: "Complaints & Tickets", icon: "⚠️" },
+    { key: "documents",  label: "Documents",            icon: "📄" },
   ];
 
   const renderTab = () => {
     switch (activeTab) {
-      case "users":     return <AdminUserPanel />;
-      case "utility":   return <UtilsPage />;
-      case "income":    return <AdminIncomePanel />;
-      case "expenses":  return <AdminExpensePanel />;
-      case "documents": return <DocumentPage />;
-      default:          return <AdminUserPanel />;
+      case "users":      return <AdminUserPanel />;
+      case "utility":    return <UtilsPage />;
+      case "income":     return <AdminIncomePanel />;
+      case "expenses":   return <AdminExpensePanel />;
+      case "complaints": return <AdminComplaintPage />;
+      case "documents":  return <DocumentPage />;
+      default:           return <AdminUserPanel />;
     }
   };
 

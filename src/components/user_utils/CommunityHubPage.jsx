@@ -5,11 +5,12 @@ import AnnouncementPage from "../admin_panel/AnnouncementPage";
 import ComplaintForm from "./ComplaintForm";
 import AdminComplaintPage from "../admin_panel/ComplaintPage";
 import NotificationPage from "../admin_panel/NotificationPage";
+import CreateAnnouncementModal from "../common/CreateAnnouncementModal";
 
 const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
-  // isAdmin already computed correctly in AuthContext — no triple-check needed
   const { isAdmin } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
+  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = useState(false);
 
   useEffect(() => {
     if (initialSubTab) setActiveSubTab(initialSubTab);
@@ -17,8 +18,8 @@ const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
 
   const tabs = [
     { id: "announcements", label: "📢 Announcements" },
-    { id: "complaints", label: "⚠️ Complaints" },
-    { id: "notifications", label: "🔔 Notifications" },
+    { id: "complaints", label: "⚠️ Complaints & Tickets" },
+    { id: "notifications", label: "🔔 Activity Alerts" },
   ];
 
   const renderSubTab = () => {
@@ -36,19 +37,40 @@ const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Header + Sub-tab Selector */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            🏛️ Community & Updates Hub
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Official announcements, complaint tickets, and activity notifications inbox
-          </p>
+      {/* Streamlined Header & Navigation Bar */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+              🏛️ Community Hub
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Official announcements, complaint ticket resolution, and alert stream
+            </p>
+          </div>
+
+          {/* Single High-Impact Context-Sensitive Action */}
+          <div>
+            {isAdmin ? (
+              <button
+                onClick={() => setIsAnnouncementModalOpen(true)}
+                className="bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-sm flex items-center gap-1.5"
+              >
+                + Broadcast Announcement
+              </button>
+            ) : activeSubTab !== "complaints" ? (
+              <button
+                onClick={() => setActiveSubTab("complaints")}
+                className="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-sm flex items-center gap-1.5"
+              >
+                + File Complaint Ticket
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        {/* Tab Pills — responsive wrap */}
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+        {/* Clean Single Navigation Tab Bar */}
+        <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
           {tabs.map((tab) => {
             const isActive = activeSubTab === tab.id;
             return (
@@ -56,7 +78,7 @@ const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
                 key={tab.id}
                 onClick={() => setActiveSubTab(tab.id)}
                 className={`
-                  px-4 py-2 rounded-lg font-semibold text-xs transition-all flex items-center gap-1.5
+                  px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center gap-1.5
                   ${isActive
                     ? "bg-sky-600 text-white shadow-sm"
                     : "bg-slate-50 text-slate-600 hover:bg-sky-50 hover:text-sky-700 border border-slate-200"
@@ -70,8 +92,15 @@ const CommunityHubPage = ({ initialSubTab = "announcements" }) => {
         </div>
       </div>
 
-      {/* Sub-tab Content Area */}
+      {/* Active Sub-Tab View */}
       <div>{renderSubTab()}</div>
+
+      {/* Admin Create Announcement Modal */}
+      <CreateAnnouncementModal
+        isOpen={isAnnouncementModalOpen}
+        onClose={() => setIsAnnouncementModalOpen(false)}
+        onSuccess={() => setActiveSubTab("announcements")}
+      />
     </div>
   );
 };

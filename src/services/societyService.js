@@ -63,6 +63,16 @@ export const societyService = {
     return data;
   },
 
+  updateComplaint: async (id, payload) => {
+    const { data } = await apiClient.patch(`/complaints/${id}/`, payload);
+    return data;
+  },
+
+  addComplaintComment: async (commentData) => {
+    const { data } = await apiClient.post('/complaint-comments/', commentData);
+    return data;
+  },
+
   /** DELETE /api/complaints/{id}/ — remove a complaint */
   deleteComplaint: async (id) => {
     await apiClient.delete(`/complaints/${id}/`);

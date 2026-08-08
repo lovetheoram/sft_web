@@ -72,8 +72,8 @@ const ServerWarmupModal = () => {
     startProgressAnimation();
     checkHealth();
 
-    // Health check polling loop: fast (2.5s) when modal is open/reconnecting, normal (20s) when online
-    pollTimer = setInterval(checkHealth, isVisible ? 2500 : 20000);
+    // Health check polling loop: fast (2.5s) when modal is open/reconnecting, normal (14 mins) when online
+    pollTimer = setInterval(checkHealth, isVisible ? 2500 : 14 * 60 * 1000);
 
     // Timeout alert if sleeping takes longer than 65s
     const maxTimer = setTimeout(() => {

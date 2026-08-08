@@ -10,7 +10,7 @@ const AnnouncementPageUser = () => {
   const { toast } = useToast();
 
   const { data: announcements, loading, error, hasMore, total, fetched, fetchData, loadMore } =
-    useDataFetcher(fetchAnnouncements, { limit: 10, autoFetch: false }); // lazy for residents
+    useDataFetcher(fetchAnnouncements, { limit: 10, autoFetch: true });
 
   return (
     <div className="space-y-5 max-w-4xl mx-auto">
@@ -75,17 +75,20 @@ const AnnouncementPageUser = () => {
             const isGlobal = !a.building;
             return (
               <div key={a.id}
-                className={`bg-white border rounded-xl p-5 shadow-sm transition hover:shadow-md ${
-                  isGlobal ? "border-l-4 border-l-amber-400 border-slate-200" : "border-l-4 border-l-sky-400 border-slate-200"
-                }`}
+                className={`bg-white border rounded-xl p-5 shadow-sm transition hover:shadow-md ${isGlobal ? "border-l-4 border-l-amber-400 border-slate-200" : "border-l-4 border-l-sky-400 border-slate-200"
+                  }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm">{isGlobal ? "🌐" : "📌"}</span>
                     <h3 className="text-sm font-bold text-slate-900">{a.title}</h3>
-                    {isGlobal && (
-                      <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Global</span>
-                    )}
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      isGlobal
+                        ? "bg-purple-50 text-purple-700 border-purple-200"
+                        : "bg-blue-50 text-blue-700 border-blue-200"
+                    }`}>
+                      {isGlobal ? "👑 Super Admin (Global Notice)" : `🏢 Building Admin (${a.building?.name || 'Local Block'})`}
+                    </span>
                   </div>
                   <span className="text-[10px] text-slate-400 font-mono">
                     {new Date(a.created_at).toLocaleDateString()} · {new Date(a.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
