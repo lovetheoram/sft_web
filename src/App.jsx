@@ -5,10 +5,12 @@ import financeService from './services/financeService';
 
 // Page Components
 import HomePage from './components/HomePage';
+import UserHomePage from './components/UserHomePage';
 import ProfilePage from './components/ProfilePage';
 import IncomePage from './components/IncomePage';
 import ExpensePage from './components/ExpensePage';
 import CommunityHubPage from './components/user_utils/CommunityHubPage';
+import NotificationPage from './components/admin_panel/NotificationPage';
 import AdminPanel from './components/admin_panel/AdminPanel';
 import FinancialSummary from './components/FinancialSummary';
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -24,7 +26,7 @@ const App = () => {
   const logger = useLogger('App');
   const { isAuthenticated, isSuperAdmin, isBuildingAdmin, user, logout } = useAuth();
   const { toasts, dismissToast, toast } = useToast();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState('user-home');
   const [communitySubTab, setCommunitySubTab] = useState('notifications');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -43,7 +45,7 @@ const App = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch unread notifications count
+  // Fetch unread notifications count (once on login/mount — no background polling)
   useEffect(() => {
     if (!isAuthenticated) return;
     const fetchUnread = async () => {
@@ -55,8 +57,6 @@ const App = () => {
       }
     };
     fetchUnread();
-    const interval = setInterval(fetchUnread, 30000);
-    return () => clearInterval(interval);
   }, [isAuthenticated]);
 
   // Log auth state
@@ -79,7 +79,7 @@ const App = () => {
   const handleLoginSuccess = () => {
     logger.info('Login success');
     toast.success('Welcome back!');
-    setActiveTab(isSuperAdmin ? 'admin-control' : 'dashboard');
+    setActiveTab('user-home');
   };
 
   const handleSignupSuccess = () => {
@@ -96,23 +96,24 @@ const App = () => {
     logger.info('User logged out');
   };
 
-  // Redirect unauthenticated users to home; redirect super admin away from dashboard if set
+  // Redirect unauthenticated users to home; redirect authenticated users to user-home if on landing
   useEffect(() => {
-    if (isAuthenticated && (activeTab === 'home' || (activeTab === 'dashboard' && isSuperAdmin))) {
-      setActiveTab(isSuperAdmin ? 'admin-control' : 'dashboard');
+    if (isAuthenticated && activeTab === 'home') {
+      setActiveTab('user-home');
     }
     if (!isAuthenticated && activeTab !== 'home') {
       setActiveTab('home');
     }
-  }, [isAuthenticated, isSuperAdmin, activeTab]);
+  }, [isAuthenticated, activeTab]);
 
   // ─── Define tabs strictly by role ──────────────────────────────
   const buildTabs = () => {
     if (!isAuthenticated) return [];
 
-    // Super Admin navigation (Unified Admin Dashboard)
+    // Super Admin navigation
     if (isSuperAdmin) {
       return [
+        { id: 'user-home', label: 'Home', icon: '🏠' },
         { id: 'admin-dashboard', label: 'Admin Dashboard', icon: '⚙️' },
       ];
     }
@@ -120,6 +121,7 @@ const App = () => {
     // Building Admin navigation
     if (isBuildingAdmin) {
       return [
+        { id: 'user-home', label: 'Home', icon: '🏠' },
         { id: 'dashboard', label: 'Financial Summary', icon: '📊' },
         { id: 'income', label: 'Income & Payments', icon: '💳' },
         { id: 'expenses', label: 'Record Expenses', icon: '🧾' },
@@ -129,6 +131,7 @@ const App = () => {
 
     // Resident navigation
     return [
+      { id: 'user-home', label: 'Home', icon: '🏠' },
       { id: 'dashboard', label: 'Financial Summary', icon: '📊' },
       { id: 'payments', label: 'My Payments', icon: '💳' },
     ];
@@ -143,6 +146,14 @@ const App = () => {
     }
 
     switch (activeTab) {
+      case 'user-home':
+        return <UserHomePage onNavigate={(target) => {
+          if (target === 'community') {
+            setActiveTab('notifications');
+          } else {
+            setActiveTab(target);
+          }
+        }} />;
       case 'dashboard':
         return <FinancialSummary />;
       case 'payments':
@@ -151,7 +162,8 @@ const App = () => {
       case 'expenses':
         return <ExpensePage />;
       case 'community':
-        return <CommunityHubPage initialSubTab={communitySubTab} />;
+      case 'notifications':
+        return <NotificationPage />;
       case 'admin-dashboard':
       case 'admin-control':
       case 'admin-analytics':
@@ -159,7 +171,7 @@ const App = () => {
       case 'profile':
         return <ProfilePage />;
       default:
-        return isSuperAdmin ? <AdminDashboard /> : <FinancialSummary />;
+        return <UserHomePage onNavigate={setActiveTab} />;
     }
   };
 
@@ -169,10 +181,9 @@ const App = () => {
     setUserMenuOpen(false);
   };
 
-  // Bell Icon click -> opens Community Hub directly on Notifications / Notices
+  // Bell Icon click -> opens Notifications directly as standalone page
   const handleBellClick = () => {
-    setCommunitySubTab('notifications');
-    setActiveTab('community');
+    setActiveTab('notifications');
     setMobileMenuOpen(false);
     setUserMenuOpen(false);
   };

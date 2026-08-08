@@ -26,13 +26,13 @@ export const financeService = {
   },
 
   /**
-   * POST /api/income/ — submit a new income payment (multipart form for proof upload).
-   * @param {FormData} formData - includes amount, date, description, payment_proof
+   * POST /api/income/ — submit a new income payment (supports JSON payload or FormData for proof upload).
+   * @param {FormData|Object} payload - income payment data
    */
-  createIncome: async (formData) => {
-    const { data } = await apiClient.post('/income/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+  createIncome: async (payload) => {
+    const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+    const config = isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {};
+    const { data } = await apiClient.post('/income/', payload, config);
     return data;
   },
 
@@ -42,10 +42,21 @@ export const financeService = {
     return data;
   },
 
-  /** POST /api/income/{id}/reject/ — building admin rejects income as fraud */
-  rejectIncome: async (id) => {
-    const { data } = await apiClient.post(`/income/${id}/reject/`);
+  /** POST /api/income/{id}/reject/ — building admin rejects income with optional reason */
+  rejectIncome: async (id, reason = "") => {
+    const { data } = await apiClient.post(`/income/${id}/reject/`, { reason });
     return data;
+  },
+
+  /** PATCH /api/income/{id}/ — update income record details */
+  updateIncome: async (id, payload) => {
+    const { data } = await apiClient.patch(`/income/${id}/`, payload);
+    return data;
+  },
+
+  /** DELETE /api/income/{id}/ — remove income record (dispatches resident notification) */
+  deleteIncome: async (id) => {
+    await apiClient.delete(`/income/${id}/`);
   },
 
   // ── Expense Operations ──────────────────────────────────────────────────────
@@ -69,6 +80,14 @@ export const financeService = {
   /** DELETE /api/expense/{id}/ — remove an expense record */
   deleteExpense: async (id) => {
     await apiClient.delete(`/expense/${id}/`);
+  },
+
+  /** PATCH /api/expense/{id}/ — update an expense record (JSON or FormData) */
+  updateExpense: async (id, payload) => {
+    const isFormData = payload instanceof FormData;
+    const headers = isFormData ? { 'Content-Type': 'multipart/form-data' } : {};
+    const { data } = await apiClient.patch(`/expense/${id}/`, payload, { headers });
+    return data;
   },
 
   /** GET /api/specialcharges/ — list special charges for current building */
