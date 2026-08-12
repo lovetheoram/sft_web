@@ -38,23 +38,35 @@ const CategoryManager = () => {
 
   const addCategory = async (e) => {
     e?.preventDefault();
-    if (!newCategoryName.trim()) {
+    const name = newCategoryName.trim();
+    if (!name) {
       toast.warning("Category name is required.");
       return;
     }
     setSubmitting(true);
     try {
-      const payload = { name: newCategoryName.trim() };
+      const payload = { name };
       if (buildingId) payload.building_id = buildingId;
 
       const res = await apiClient.post("/categories/", payload);
-      setCategories((prev) => [...prev, res.data]);
+      const catObj = res.data;
+
+      setCategories((prev) => {
+        const exists = prev.some((c) => c.id === catObj.id || c.name.toLowerCase() === catObj.name.toLowerCase());
+        if (exists) {
+          toast.info(`Category "${catObj.name}" already exists for this building.`);
+          return prev;
+        }
+        toast.success(`Category "${catObj.name}" added successfully!`);
+        return [...prev, catObj];
+      });
+
       setNewCategoryName("");
-      toast.success("Category added!");
       categoryInputRef.current?.focus();
     } catch (err) {
       console.error("Could not add category", err);
-      toast.error("Failed to add category.");
+      const errorMsg = err?.response?.data?.non_field_errors?.[0] || err?.response?.data?.detail || "Failed to add category.";
+      toast.error(errorMsg);
     } finally {
       setSubmitting(false);
     }

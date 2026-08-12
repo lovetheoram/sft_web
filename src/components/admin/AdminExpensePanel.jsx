@@ -124,8 +124,29 @@ const AdminExpensePanel = () => {
     }
   };
 
-  // Auto-fetch on initial load & when building or category changes
+  // Auto-fetch expenses & categories when building or category filter changes
   useEffect(() => {
+    const refreshCategories = async () => {
+      try {
+        const params = isSuperAdmin && selectedBuildingId ? { building_id: selectedBuildingId } : {};
+        const catList = await buildingService.getCategories(params);
+        if (Array.isArray(catList)) {
+          const seen = new Set();
+          const uniqueCats = [];
+          for (const cat of catList) {
+            const key = (cat.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+            if (!seen.has(key)) {
+              seen.add(key);
+              uniqueCats.push(cat);
+            }
+          }
+          setCategories(uniqueCats);
+        }
+      } catch (err) {
+        console.error("Failed to refresh categories for building", err);
+      }
+    };
+    refreshCategories();
     loadExpensesPage(1);
   }, [selectedBuildingId, categoryFilter]);
 

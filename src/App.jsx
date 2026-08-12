@@ -197,7 +197,7 @@ const App = () => {
     <div className="w-screen h-screen flex flex-col bg-slate-50 font-sans text-slate-800 overflow-hidden">
 
       {/* ─── Top Header / Navigation Bar ─────────────────────────────── */}
-      <header className="bg-white border-b border-slate-200 shadow-sm z-30 flex-shrink-0">
+      <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs z-30 flex-shrink-0 sticky top-0">
         <div className="max-w-[1440px] mx-auto px-4 md:px-6">
           <div className="h-14 flex items-center justify-between">
 
@@ -207,19 +207,19 @@ const App = () => {
               {isAuthenticated && (
                 <button
                   onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                  className="md:hidden p-2 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition text-lg"
+                  className="md:hidden p-2 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition text-lg active:scale-95"
                 >
                   {mobileMenuOpen ? '✕' : '☰'}
                 </button>
               )}
 
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-sky-700 flex items-center justify-center text-white text-sm font-bold shadow-sm">
+              <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => isAuthenticated && navClick('user-home')}>
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 via-sky-600 to-indigo-600 flex items-center justify-center text-white text-sm font-extrabold shadow-sm hover:scale-105 transition-transform">
                   SF
                 </div>
                 <div className="hidden sm:block">
-                  <p className="text-sm font-bold text-slate-900 leading-tight">Society Finance</p>
-                  <p className="text-[10px] text-slate-500 leading-tight">Tracker</p>
+                  <p className="text-sm font-extrabold text-slate-900 leading-tight tracking-tight">Society Finance</p>
+                  <p className="text-[10px] font-semibold text-slate-400 leading-tight">Tracker Platform</p>
                 </div>
               </div>
             </div>
@@ -235,17 +235,17 @@ const App = () => {
                       id={`nav-${tab.id}`}
                       onClick={() => navClick(tab.id)}
                       className={`
-                        relative h-full px-3 lg:px-4 flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap
+                        relative h-full px-3.5 lg:px-4 flex items-center gap-1.5 text-xs font-semibold transition-all whitespace-nowrap active:scale-95
                         ${isActive
                           ? 'text-sky-700 font-bold'
-                          : 'text-slate-500 hover:text-slate-800'
+                          : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50/80 rounded-lg h-9 my-auto'
                         }
                       `}
                     >
                       <span className="text-sm">{tab.icon}</span>
                       <span>{tab.label}</span>
                       {isActive && (
-                        <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-sky-600 rounded-full" />
+                        <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-sky-600 rounded-full transition-all duration-300 animate-in fade-in" />
                       )}
                     </button>
                   );
@@ -256,20 +256,20 @@ const App = () => {
             {/* Right: Bell Icon Trigger + User Avatar Popover */}
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                {/* Single Header Bell Button -> Opens Community Hub (Notices / Notifications / Complaints) */}
+                {/* Single Header Bell Button -> Opens Community Hub */}
                 <button
                   id="header-notification-bell"
                   onClick={handleBellClick}
-                  className={`relative p-2 rounded-xl transition border ${
-                    activeTab === 'community'
-                      ? 'bg-sky-50 text-sky-700 border-sky-300 font-bold'
+                  className={`relative p-2 rounded-xl transition-all border active:scale-95 ${
+                    activeTab === 'community' || activeTab === 'notifications'
+                      ? 'bg-sky-50 text-sky-700 border-sky-300 font-bold shadow-xs'
                       : 'text-slate-600 hover:text-sky-600 hover:bg-sky-50 border-slate-200'
                   }`}
                   title="Community Notices & Notifications"
                 >
                   🔔
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center border border-white">
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-[9px] font-extrabold rounded-full flex items-center justify-center border border-white animate-bounce">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -280,17 +280,17 @@ const App = () => {
                   <button
                     id="user-menu-avatar-btn"
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
-                    className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 transition border border-transparent focus:border-sky-200"
+                    className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100/80 transition border border-transparent focus:border-sky-200 active:scale-95"
                   >
-                    <div className="w-8 h-8 rounded-full bg-sky-600 text-white font-bold text-xs flex items-center justify-center shadow-sm">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-sm">
                       {initials}
                     </div>
                     <span className="text-xs text-slate-400">▾</span>
                   </button>
 
-                  {/* Dropdown Popover */}
+                  {/* Dropdown Popover with smooth popIn animation */}
                   {userMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden text-xs">
+                    <div className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden text-xs animate-modal-pop">
                       {/* User Info Header */}
                       <div className="p-3.5 bg-sky-50/70 border-b border-slate-100 space-y-1">
                         <p className="font-bold text-slate-900 truncate">{displayName}</p>
@@ -312,18 +312,18 @@ const App = () => {
                       </div>
 
                       {/* Menu Actions */}
-                      <div className="p-1 space-y-0.5">
+                      <div className="p-1.5 space-y-0.5">
                         <button
                           id="popover-profile-btn"
                           onClick={() => navClick('profile')}
-                          className="w-full text-left px-3 py-2 rounded-lg text-slate-700 hover:bg-sky-50 hover:text-sky-700 font-medium transition flex items-center gap-2"
+                          className="w-full text-left px-3 py-2 rounded-xl text-slate-700 hover:bg-sky-50 hover:text-sky-700 font-medium transition flex items-center gap-2"
                         >
                           <span>👤</span> My Profile
                         </button>
                         <button
                           id="popover-logout-btn"
                           onClick={handleLogout}
-                          className="w-full text-left px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-medium transition flex items-center gap-2"
+                          className="w-full text-left px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-medium transition flex items-center gap-2"
                         >
                           <span>🚪</span> Sign Out
                         </button>
@@ -347,17 +347,17 @@ const App = () => {
         <div className="md:hidden fixed inset-0 z-50 flex">
           {/* Backdrop Overlay */}
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
             onClick={() => setMobileMenuOpen(false)}
           />
 
           {/* Slide-over Drawer Panel */}
-          <div className="relative z-10 w-72 max-w-[80vw] bg-white h-full shadow-2xl flex flex-col justify-between p-5">
+          <div className="relative z-10 w-72 max-w-[80vw] bg-white h-full shadow-2xl flex flex-col justify-between p-5 animate-in slide-in-from-left duration-250">
             <div>
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-sky-700 flex items-center justify-center text-white text-sm font-bold shadow-sm">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 flex items-center justify-center text-white text-sm font-bold shadow-sm">
                     SF
                   </div>
                   <div>
@@ -402,7 +402,7 @@ const App = () => {
                       key={tab.id}
                       onClick={() => navClick(tab.id)}
                       className={`
-                        w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition
+                        w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition active:scale-95
                         ${isActive
                           ? 'bg-sky-600 text-white font-bold shadow-sm'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -436,9 +436,9 @@ const App = () => {
         </div>
       )}
 
-      {/* ─── Main Content Area ───────────────────────────────────────── */}
+      {/* ─── Main Content Area with key-driven smooth fade-in ───────────── */}
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-6">
+        <div key={activeTab} className="max-w-[1440px] mx-auto px-4 md:px-6 py-6 animate-page-in">
           {renderContent()}
         </div>
       </main>

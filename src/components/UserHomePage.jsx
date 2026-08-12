@@ -197,7 +197,7 @@ const UserHomePage = ({ onNavigate }) => {
       {/* ── PLATFORM FEATURES & OVERVIEW ── */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Card 1: Maintenance & Income Audit */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5 hover:border-sky-300 transition">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5 card-hover-effect hover:border-sky-300">
           <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-bold text-lg">
             💳
           </div>
@@ -207,14 +207,15 @@ const UserHomePage = ({ onNavigate }) => {
           </p>
           <button
             onClick={() => onNavigate?.('payments')}
-            className="text-xs font-bold text-emerald-700 hover:underline pt-1 block"
+            className="text-xs font-bold text-emerald-700 hover:text-emerald-800 pt-1 flex items-center gap-1 group active:scale-95"
           >
-            Go to Income Ledger →
+            <span>Go to Income Ledger</span>
+            <span className="group-hover:translate-x-1 transition-transform">→</span>
           </button>
         </div>
 
         {/* Card 2: Financial Summary */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5 hover:border-sky-300 transition">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5 card-hover-effect hover:border-sky-300">
           <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600 font-bold text-lg">
             📊
           </div>
@@ -224,14 +225,15 @@ const UserHomePage = ({ onNavigate }) => {
           </p>
           <button
             onClick={() => onNavigate?.('dashboard')}
-            className="text-xs font-bold text-sky-700 hover:underline pt-1 block"
+            className="text-xs font-bold text-sky-700 hover:text-sky-800 pt-1 flex items-center gap-1 group active:scale-95"
           >
-            View Balance Sheet →
+            <span>View Balance Sheet</span>
+            <span className="group-hover:translate-x-1 transition-transform">→</span>
           </button>
         </div>
 
         {/* Card 3: Complaints & Redressal */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5 hover:border-sky-300 transition">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5 card-hover-effect hover:border-sky-300">
           <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 font-bold text-lg">
             ⚠️
           </div>
@@ -241,9 +243,10 @@ const UserHomePage = ({ onNavigate }) => {
           </p>
           <button
             onClick={() => onNavigate?.('community')}
-            className="text-xs font-bold text-amber-700 hover:underline pt-1 block"
+            className="text-xs font-bold text-amber-700 hover:text-amber-800 pt-1 flex items-center gap-1 group active:scale-95"
           >
-            File a Complaint →
+            <span>File a Complaint</span>
+            <span className="group-hover:translate-x-1 transition-transform">→</span>
           </button>
         </div>
       </div>
