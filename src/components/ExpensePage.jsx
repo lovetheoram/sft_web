@@ -47,7 +47,16 @@ const ExpensePage = () => {
     try {
       const catRes = await buildingService.getCategories().catch(() => []);
       const catList = Array.isArray(catRes) ? catRes : (catRes?.results || []);
-      setCategories(catList);
+      const seen = new Set();
+      const uniqueCats = [];
+      for (const cat of catList) {
+        const key = (cat.name || "").trim().toLowerCase().replace(/\s+/g, " ");
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueCats.push(cat);
+        }
+      }
+      setCategories(uniqueCats);
     } catch (err) {
       console.error("Error fetching categories", err);
     } finally {
